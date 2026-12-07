@@ -1,7 +1,0 @@
-dsh web: http://127.0.0.1:3080/?token=SsGOoW2YC1-HiecICZQIi1FXVYLrGormp4TaNnpC64w
-dsh web: opening the default browser; pass --no-open to disable
-PASS B0a cordis 树装配 settle :: fiberState=2 bootMs=1122 scenario=sessionid
-PASS B0b ws-engine 连上 fake NapCat :: ws client count>0 on :3000
-FAIL E16 sessionId 配错降级：warn mismatch → 取本预设最新 session 恢复（不新建） :: mismatch=true resumedId=companion-bot-d42080db-1a19-45d8-83a6-2a24e5637a9a inPersisted=true wake.created=false llmAfter=0 persistedSessions=[companion-bot-51da117e-b25b-41db-a6ed-5dd56ffe4638,companion-bot-d42080db-1a19-45d8-83a6-2a24e5637a9a]
-PASS E16b 降级恢复后会话单一（live agents=1） :: liveAgents=1
-PDT-SUMMARY scenario=sessionid total=4 pass=3 fail=1
