@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>log-prime 实现同步</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'default' });</script>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.6; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.5rem; border-bottom: 1px solid #ddd; padding-bottom: .5rem; }
+  h3 { margin-top: 2.5rem; font-size: 1.1rem; color: #333; border-left: 3px solid #4a90d9; padding-left: .6rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+  th, td { border: 1px solid #ddd; padding: .55rem .75rem; text-align: left; vertical-align: top; }
+  th { background: #f7f7f7; }
+  code { background: #f1f1f1; padding: .1rem .35rem; border-radius: 3px; font-size: .9em; }
+  pre.mermaid { background: #fafafa; padding: 1rem; border: 1px solid #eee; border-radius: 6px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>log-prime 实现同步</h1>
+
+<table>
+  <thead><tr><th>文件</th><th>职责</th></tr></thead>
+  <tbody>
+    <tr><td><code>src/index.ts</code></td><td>插件入口：实例化 datahome、conf、log，ready 时依次启动。</td></tr>
+    <tr><td><code>src/log.ts</code></td><td>Log service、moduleLog、FileLogWriter，以及路由/解析/脱敏等工具函数。</td></tr>
+    <tr><td><code>src/schema.ts</code></td><td>logSchema / logOutputSchema / logLevelSchema：校验 <code>base.log</code>。</td></tr>
+    <tr><td><code>src/conf.ts</code></td><td>Conf service：log 通过它读取 base.log 活引用配置。</td></tr>
+    <tr><td><code>src/conf/volatile.ts</code></td><td>readLive：运行期读取 log 配置的活引用。</td></tr>
+    <tr><td><code>src/data-home.ts</code></td><td>DataHome service：提供 <code>$datahome</code> 路径，日志文件写在该路径下。</td></tr>
+  </tbody>
+</table>
+
+<h3>Log.start / stop</h3>
+<pre class="mermaid">
+flowchart TD
+    A[Log.start] --> B[await conf.whenReady]
+    B --> C[读取 base.log 活引用]
+    C --> D[实例化 FileLogWriter]
+    D --> E[注册 ctx.logger.exporter]
+    E --> F[exporter 收到 message 时调用 exportMessage]
+    G[Log.stop] --> H[关闭 FileLogWriter]
+</pre>
+
+<h3>exportMessage</h3>
+<pre class="mermaid">
+flowchart TD
+    A[exportMessage] --> B[readLive(cfgRef)]
+    B --> C[取 outputs]
+    C --> D[拆分为 pathRules 与 fallbacks]
+    D --> E[取 message.name]
+    E --> F{name 存在?}
+    F -->|是| G[matchesPath 过滤 pathRules]
+    F -->|否| H[matched = []]
+    G --> I{matched 非空?}
+    H --> I
+    I -->|是| J[targets = matched]
+    I -->|否| K[targets = fallbacks]
+    J --> L[formatRecord]
+    K --> L
+    L --> M[遍历 targets]
+    M --> N{outputType == file?}
+    N -->|否| O[跳过]
+    N -->|是| P{message.type 在 level 范围内?}
+    P -->|否| Q[跳过]
+    P -->|是| R[计算 file 路径 / maxSize / retentionDays]
+    R --> S[writer.write]
+</pre>
+
+<h3>FileLogWriter.write / doWrite</h3>
+<pre class="mermaid">
+flowchart TD
+    A[write(record, file, maxSize, retentionDays)] --> B[序列化为 JSONL]
+    B --> C[入队 doWrite]
+    D[doWrite] --> E[取当前日期]
+    E --> F[dailyPath 生成日文件路径]
+    F --> G{stream entry 存在且日期相同?}
+    G -->|否| H[关闭旧 stream，mkdir，追加创建新 stream]
+    G -->|是| I[使用现有 stream]
+    I --> J[写入 line]
+    J --> K[更新 bytes]
+    K --> L{bytes > maxSize?}
+    L -->|是| M[关闭 stream，truncateHead 删除前 1/5]
+    M --> N[重新打开 stream]
+    L -->|否| O[继续]
+    O --> P[pruneOldFiles]
+    N --> P
+</pre>
+
+<h3>truncateHead / pruneOldFiles</h3>
+<pre class="mermaid">
+flowchart TD
+    A[truncateHead] --> B[读取文件全部内容]
+    B --> C[按行拆分并过滤空行]
+    C --> D[计算删除前 floor(n/5) 行]
+    D --> E[保留剩余行写回]
+
+    F[pruneOldFiles] --> G{retentionDays <= 0?}
+    G -->|是| H[直接返回]
+    G -->|否| I[读取目录]
+    I --> J[计算 cutoff]
+    J --> K[对每个文件名以 base 开头的文件]
+    K --> L[取 mtime]
+    L --> M{mtime &lt; cutoff?}
+    M -->|是| N[unlink]
+    M -->|否| O[保留]
+</pre>
+
+<h3>matchesPath / parseSize / parseDuration</h3>
+<pre class="mermaid">
+flowchart TD
+    A[matchesPath(name, path)] --> B[将点号统一转斜杠]
+    B --> C{path 以 '/' 结尾?}
+    C -->|是| D[name 前缀匹配]
+    C -->|否| E[name == path]
+
+    F[parseSize(value)] --> G{number?}
+    G -->|是| H[直接返回]
+    G -->|否| I[正则解析 数值 + 单位]
+    I -->|失败| J[返回默认 10MB]
+    I -->|成功| K[按单位乘算]
+
+    L[parseDuration(value)] --> M{number?}
+    M -->|是| N[直接返回]
+    M -->|否| O[正则解析 数值 + d/h]
+    O -->|失败| P[返回默认 7]
+    O -->|成功| Q{单位为 h?}
+    Q -->|是| R[返回 n / 24]
+    Q -->|否| S[返回 n]
+</pre>
+
+<h3>sanitize</h3>
+<pre class="mermaid">
+flowchart TD
+    A[sanitize(value)] --> B{类型}
+    B -->|string| C[token / Authorization / Cookie 等正则脱敏 + 4KB 截断]
+    B -->|bigint| D[String(value)]
+    B -->|null/number/boolean| E[原值返回]
+    B -->|function/symbol| F[String(value)]
+    B -->|Error| G[脱敏 name/message/stack/code/cause]
+    B -->|Array| H[切片到 100 项并递归]
+    B -->|Object| I[深度递归，敏感键设为 [REDACTED]]
+    I --> J{深度 >= 8?}
+    J -->|是| K[返回 [MaxDepth]]
+</pre>
+
+</body>
+</html>

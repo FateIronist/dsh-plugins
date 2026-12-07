@@ -1,0 +1,49 @@
+{
+  "mode": "pnpm-pack-tarball-hoisted",
+  "tarballs": {
+    "@fateironist/dsh-base": "/tmp/pdt-qq-e2e2/pack/fateironist-dsh-base-0.1.0.tgz",
+    "@fateironist/dsh-companion-bot": "/tmp/pdt-qq-e2e2/pack/fateironist-dsh-companion-bot-0.1.0.tgz",
+    "@fateironist/dsh-event-center": "/tmp/pdt-qq-e2e2/pack/fateironist-dsh-event-center-0.0.1.tgz",
+    "@fateironist/dsh-qq-bot": "/tmp/pdt-qq-e2e2/pack/fateironist-dsh-qq-bot-0.1.0.tgz",
+    "@fateironist/dsh-qq-napcat": "/tmp/pdt-qq-e2e2/pack/fateironist-dsh-qq-napcat-0.1.0.tgz",
+    "@fateironist/dsh-folotoy-passport": "/tmp/pdt-qq-e2e2/pack/fateironist-dsh-folotoy-passport-0.1.0.tgz"
+  },
+  "depTarballs": {
+    "yaml": "/tmp/pdt-qq-e2e2/pack/yaml-2.9.1.tgz",
+    "ws": "/tmp/pdt-qq-e2e2/pack/ws-8.23.0.tgz",
+    "@tencent-connect/qqbot-nodejs": "/tmp/pdt-qq-e2e2/pack/tencent-connect-qqbot-nodejs-1.0.6.tgz"
+  },
+  "nodeLinker": "hoisted",
+  "installs": {
+    "@fateironist/dsh-base": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-base",
+      "symlink": false,
+      "isDir": true
+    },
+    "@fateironist/dsh-companion-bot": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-companion-bot",
+      "symlink": false,
+      "isDir": true
+    },
+    "@fateironist/dsh-event-center": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-event-center",
+      "symlink": false,
+      "isDir": true
+    },
+    "@fateironist/dsh-qq-bot": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-qq-bot",
+      "symlink": false,
+      "isDir": true
+    },
+    "@fateironist/dsh-qq-napcat": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-qq-napcat",
+      "symlink": false,
+      "isDir": true
+    },
+    "@fateironist/dsh-folotoy-passport": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-folotoy-passport",
+      "symlink": false,
+      "isDir": true
+    }
+  }
+}

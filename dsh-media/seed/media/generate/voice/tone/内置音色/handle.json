@@ -1,0 +1,11 @@
+{
+  "voiceId": null,
+  "targetModel": null,
+  "language": "ja",
+  "durationMs": 18667,
+  "description": "内置音色：日语年轻女声，清亮柔和，语气自然、略带关切和歉意，适合日常陪伴与舒缓对话。",
+  "referencePrompt": "温柔舒缓的年轻女声，语速稍慢，语气低柔自然，尾音自然，不要刻意卖萌",
+  "referenceRate": 1.0,
+  "referencePitch": 1.0,
+  "referenceVolume": 50
+}

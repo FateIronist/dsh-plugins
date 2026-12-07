@@ -1,0 +1,39 @@
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235844,"self_id":999999,"post_type":"message","message_id":436856924,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"text","data":{"text":"PDT-E01 后续消息"}}],"raw_message":"PDT-E01 后续消息"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"message_type":"private","sub_type":"friend","user_id":10086,"time":1795235846,"post_type":"message","message_id":881000001,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"text","data":{"text":"PDT-E03 缺self_id"}}],"raw_message":"PDT-E03 缺self_id"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"self_id":999999,"message_type":"private","sub_type":"friend","user_id":10086,"time":1795235848,"post_type":"message","message_id":881000003,"message":[{"type":"text","data":{"text":"PDT-E04b 放行"}}],"raw_message":"x"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235849,"self_id":999999,"post_type":"message","message_id":229281247,"font":0,"message_type":"private","sub_type":"friend","user_id":77777,"sender":{"user_id":77777,"nickname":"PDT-user"},"message":[{"type":"text","data":{"text":"PDT-E07 私聊陌生人"}}],"raw_message":"PDT-E07 私聊陌生人"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235849,"self_id":999999,"post_type":"message","message_id":633501809,"font":0,"message_type":"group","sub_type":"normal","user_id":88888,"group_id":33333,"sender":{"user_id":88888,"nickname":"PDT-stranger"},"message":[{"type":"text","data":{"text":"PDT-E07 群陌生人"}}],"raw_message":"x"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235849,"self_id":999999,"post_type":"message","message_id":14332962,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"image","data":{"file":"pdt-dedup.img","url":"/tmp/dsh-e2e-pdt/data/fateironist-dsh/dsh-qq-napcat/ws-engine/localize/2026-11-21/http%3A%2F%2F127.0.0.1%3A3000%2FPDT-media%2Fpic-dedup.png（http://127.0.0.1:3000/PDT-media/pic-dedup.png）"}}],"raw_message":"[图片]"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235850,"self_id":999999,"post_type":"message","message_id":443654634,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"image","data":{"file":"pdt-dedup2.img","url":"http://127.0.0.1:3000/PDT-media/pic-dedup2.png"}}],"raw_message":"[图片]"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235851,"self_id":999999,"post_type":"message","message_id":876152808,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"image","data":{"file":"pdt-over.img","url":"/tmp/dsh-e2e-pdt/data/fateironist-dsh/dsh-qq-napcat/ws-engine/localize/2026-11-21/http%3A%2F%2F127.0.0.1%3A3000%2FPDT-media%2Fpic-overflow.png（http://127.0.0.1:3000/PDT-media/pic-overflow.png）"}}],"raw_message":"[图片]"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235852,"self_id":999999,"post_type":"message","message_id":854052051,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"image","data":{"file":"pdt-fail.img","file_id":"PDT-fail-1"}}],"raw_message":"[图片]"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235853,"self_id":999999,"post_type":"message","message_id":632337642,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"image","data":{"file":"pdt-sweep.img","url":"/tmp/dsh-e2e-pdt/data/fateironist-dsh/dsh-qq-napcat/ws-engine/localize/2026-11-21/http%3A%2F%2F127.0.0.1%3A3000%2FPDT-media%2Fpic-sweep.png（http://127.0.0.1:3000/PDT-media/pic-sweep.png）"}}],"raw_message":"[图片]"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235877,"self_id":999999,"post_type":"message","message_id":180295294,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"text","data":{"text":"PDT_CALLX1 超时打断验证"}}],"raw_message":"PDT_CALLX1 超时打断验证"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235885,"self_id":999999,"post_type":"message","message_id":872275054,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"text","data":{"text":"PDT_CALLX3 队尾阻塞验证"}}],"raw_message":"PDT_CALLX3 队尾阻塞验证"}}
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-eccbc7cb-bc3e-4595-b5c5-7744b9b2f283","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235913,"self_id":999999,"post_type":"message","message_id":440515438,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"text","data":{"text":"PDT_CALLX1 钳位验证"}}],"raw_message":"PDT_CALLX1 钳位验证"}}

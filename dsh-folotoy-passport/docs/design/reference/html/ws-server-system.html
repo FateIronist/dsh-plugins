@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ws-server-prime 实现同步</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: true, theme: 'default' }); </script>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif; line-height: 1.6; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.5rem; border-bottom: 1px solid #ddd; padding-bottom: .5rem; }
+    h3 { margin-top: 2.5rem; font-size: 1.1rem; color: #333; border-left: 3px solid #4a90d9; padding-left: .6rem; }
+    h4 { margin-top: 1.5rem; font-size: 1rem; color: #444; }
+    table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+    th, td { border: 1px solid #ddd; padding: .55rem .75rem; text-align: left; vertical-align: top; }
+    th { background: #f7f7f7; }
+    code { background: #f1f1f1; padding: .1rem .35rem; border-radius: 3px; font-size: .9em; }
+    pre.mermaid { background: #fafafa; padding: 1rem; border: 1px solid #eee; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+
+<h1>ws-server-prime 实现同步</h1>
+
+<section>
+  <h3>HTTP 报文面</h3>
+  <table>
+    <thead><tr><th>端点</th><th>方法</th><th>入参</th><th>出参</th></tr></thead>
+    <tbody>
+      <tr><td><code>/ws</code></td><td>WS upgrade</td><td>Header 带 MAC、设备名、Authorization token</td><td>101 Switching Protocols / 401 Unauthorized</td></tr>
+      <tr><td><code>/req</code></td><td>POST</td><td>JSON：<code>{ name, payload, device? }</code></td><td>JSON：硬件结果 payload 或错误体</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h3>src/ws-server/server.ts —— 同端口 HTTP+WS 服务器</h3>
+  <h4>start(port)</h4>
+  <pre class="mermaid">
+flowchart TD
+    A[创建 http.Server] --> B[创建 WebSocketServer noServer 模式]
+    B --> C[http 监听 upgrade 事件]
+    C --> D{path == /ws?}
+    D -- 否 --> E[返回：不是 WS 路径]
+    D -- 是 --> F[校验 Authorization token]
+    F -- 不通过 --> G[destroy socket 401]
+    F -- 通过 --> H[ws handleUpgrade]
+    H --> I[http listen port]
+    I --> J[request handler：仅 POST /req]
+  </pre>
+
+  <h4>POST /req handler</h4>
+  <pre class="mermaid">
+flowchart TD
+    A[解析 JSON  body] --> V{name / payload 合法?}
+    V -- 否 --> B[400 返回]
+    V -- 是 --> C[生成 reqId]
+    C --> D[按 device? 取目标设备]
+    D -- 无在线设备 --> E[503 返回]
+    D -- 多台未指定 --> F[409 返回]
+    D -- 唯一/已指定 --> G[注入 reqId 进 payload]
+    G --> H[WS 下发 { reqId, name, payload }]
+    H --> I[待决表挂 timer timeoutMs]
+    I --> J{超时前收到结果?}
+    J -- 是 --> K[HTTP 返回结果 payload]
+    J -- 否 --> L[删条目 504 返回]
+  </pre>
+</section>
+
+<section>
+  <h3>src/ws-server/registry.ts —— 设备实时注册表</h3>
+  <h4>register(socket, headers)</h4>
+  <pre class="mermaid">
+flowchart TD
+    A[从 headers 取 mac / deviceName] --> B{mac 合法?}
+    B -- 否 --> C[抛错]
+    B -- 是 --> D[以 mac 为主键存入 Map]
+    D --> E[记录 ip / socket / connectedAt]
+  </pre>
+
+  <h4>unregister(mac)</h4>
+  <pre class="mermaid">
+flowchart TD
+    A[Map 删除条目] --> B[如有 socket 关闭则忽略]
+  </pre>
+
+  <h4>getTarget(device?)</h4>
+  <pre class="mermaid">
+flowchart TD
+    A[device 指定?] -- 是 --> B[按 mac/deviceName 查]
+    A -- 否 --> C{在线设备数 == 1?}
+    C -- 是 --> D[返回唯一设备]
+    C -- 否 --> E[返回 undefined：未指定/未找到]
+  </pre>
+</section>
+
+<section>
+  <h3>src/ws-server/pending.ts —— reqId 待决表</h3>
+  <h4>add(reqId, resolve, timeoutMs)</h4>
+  <pre class="mermaid">
+flowchart TD
+    A[创建 timer] --> B[Map 写入 reqId -> { resolve, timer }]
+  </pre>
+
+  <h4>fulfill(reqId, payload)</h4>
+  <pre class="mermaid">
+flowchart TD
+    A[查 Map] --> B{存在?}
+    B -- 否 --> C[log 丢弃]
+    B -- 是 --> D[清 timer]
+    D --> E[调 resolve payload]
+    E --> F[删 Map 条目]
+  </pre>
+
+  <h4>onTimeout(reqId)</h4>
+  <pre class="mermaid">
+flowchart TD
+    A[查 Map] --> B{存在?}
+    B -- 否 --> C[已兑现 忽略]
+    B -- 是 --> D[调 resolve 超时错误]
+    D --> E[删 Map 条目]
+  </pre>
+</section>
+
+<section>
+  <h3>src/ws-server/dispatch.ts —— 入站分拣</h3>
+  <pre class="mermaid">
+flowchart TD
+    A[收到 { reqId, name, payload }] --> B{reqId 非空?}
+    B -- 是 --> C[交 pending.fulfill]
+    B -- 否 --> D{文件类事件?}
+    D -- 是 --> E[localize 落盘 回填 url]
+    D -- 否 --> F
+    E --> F[包装成 event-center 事件]
+    F --> G[eventCenter.publish name=companion-bot.agent group=*]
+  </pre>
+</section>
+
+<section>
+  <h3>src/ws-server/localize.ts —— 文件落盘与清理</h3>
+  <pre class="mermaid">
+flowchart TD
+    A[文件名 / base64 数据] --> B[目录 $datahome/.../localize/日期/]
+    B --> C[timestamp.后缀 写文件]
+    C --> D[扫描父目录下所有日期子目录]
+    D --> E{日期 < 今天 - retentionDays?}
+    E -- 是 --> F[删除该目录]
+    E -- 否 --> G[保留]
+  </pre>
+</section>
+
+<section>
+  <h3>src/req/index.ts —— folotoy-passport-req 工具</h3>
+  <pre class="mermaid">
+flowchart TD
+    A[apply agent scoped ctx] --> B[tools.register defineTool]
+    B --> C[systemPrompt.section 注入 api-engine 使用规则]
+    C --> D[execute: POST /req 转发 name/payload/device]
+    D --> E[返回结果 payload]
+  </pre>
+</section>
+
+</body>
+</html>

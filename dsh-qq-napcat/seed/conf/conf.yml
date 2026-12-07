@@ -1,0 +1,35 @@
+qqNapcat:
+  wsEngine:
+    wsUrl: 'ws://127.0.0.1:3000'
+    wsToken: ''
+    httpUrl: 'http://127.0.0.1:3000'
+    httpToken: ''
+    localize:
+      enabled: true
+      maxFileMb: 100
+      retentionDays: 7
+    whitelist:
+      private: []
+      group: []
+  apiEngine:
+    httpUrl: 'http://127.0.0.1:3000'
+    token: ''
+    queue:
+      capacity: 100
+    risk:
+      baseMs: 500
+      perCharMs: 50
+      jitterMs: 300
+      maxDelayMs: 10000
+    timeout:
+      budgetMs: 60000
+  touchpoint:
+    clientId: ''                   # = touchpoint.clients[].sessionId；空则收件不启动
+    requestTimeoutMs: 30000
+
+companionBot:
+  system-injection:
+    system:
+      - name: companion-bot:touchpoint.qq-napcat
+        order: 300
+        file: /companion-bot/system/touchpoint/qq-napcat.md

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>D1 / D4 缺陷详解 —— 跨插件契约断链与事件风暴</title>
+<style>
+  body { font-family: -apple-system, "PingFang SC", sans-serif; max-width: 960px; margin: 0 auto; padding: 32px 24px; color: #222; line-height: 1.7; }
+  h1 { font-size: 22px; border-bottom: 2px solid #333; padding-bottom: 8px; }
+  h2 { font-size: 18px; margin-top: 40px; color: #b00; }
+  h2.ok { color: #080; }
+  h3 { font-size: 15px; margin-top: 24px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
+  th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #f4f4f4; }
+  code, .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: #f5f5f5; padding: 1px 5px; border-radius: 3px; }
+  pre { background: #f7f7f7; border: 1px solid #ddd; border-radius: 6px; padding: 12px 16px; font-size: 12.5px; overflow-x: auto; line-height: 1.55; }
+  .callout { border-left: 4px solid #b00; background: #fff5f5; padding: 10px 16px; margin: 16px 0; }
+  .callout.fix { border-color: #080; background: #f4fff4; }
+  .muted { color: #888; font-size: 12.5px; }
+  .seq { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; white-space: pre; background: #fafafa; border: 1px solid #e0e0e0; border-radius: 6px; padding: 14px 18px; overflow-x: auto; line-height: 1.6; }
+  .actor { color: #06c; font-weight: bold; }
+  .bad { color: #b00; font-weight: bold; }
+  .good { color: #080; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>D1 / D4 缺陷详解</h1>
+<p class="muted">dsh-qq-napcat × dsh-companion-bot 跨插件契约 · 2026-11-21 · e2e 阶段①实证</p>
+
+<p>两个缺陷是<strong>同一条链路上的因果关系</strong>：D1 是契约断链（消息丢），修 D1 时触发了 D4（事件风暴）。各自单看都是一行代码的事，但它们藏在两个插件的接缝处——两边各自实现都「符合自己的设计」，拼起来才爆。</p>
+
+<h2>一、D1：已活短路不发确认 → 第二条消息起系统性丢弃</h2>
+
+<h3>1. 契约本该长什么样</h3>
+<p>qq-napcat 的 ws-engine 投递设计（ws-engine.md 设计节）：</p>
+<pre class="seq">qq-napcat deliverer                companion-bot
+────────────────                 ─────────────────
+① publish wake  ───────────────▶  订阅 wake → wakeUp() 确保 agent 存活
+② 非独占订阅等 wake.succeeded
+③ 收到 succeeded ──────────────   agent/created 里：独占订阅 agent 通道成功
+   才 publish companion-bot.agent      → publish wake.succeeded ──────▶ ②
+   （正式消息原样包装投递）</pre>
+<p>契约语义：<strong>每条</strong> wake 的成功路径都必须有 <strong>一条</strong> succeeded 确认；发送方等到确认才发正式消息。等不到 → 退避重试最多 5 次 → ERROR 丢弃不补投（防重复）。</p>
+
+<h3>2. 断链点</h3>
+<p>companion-bot 的 <code>wakeUp()</code> 有三个出口，但 <code>wake.succeeded</code> 只在 <code>agent/created</code> 事件处理器里发布：</p>
+<table>
+  <tr><th>wakeUp 分支</th><th>动作</th><th>触发 agent/created？</th><th>发 succeeded？</th></tr>
+  <tr><td>已活短路（session 已有存活 agent）</td><td>打 debug 日志直接 return</td><td class="bad">否</td><td class="bad">否 ← 断链点</td></tr>
+  <tr><td>resume（会话存在但 agent 不在内存）</td><td>agents.resume()</td><td>是</td><td class="good">是</td></tr>
+  <tr><td>新建</td><td>agents.create()</td><td>是</td><td class="good">是</td></tr>
+</table>
+
+<h3>3. 实际时间线（e2e 实证）</h3>
+<pre class="seq">消息1（私聊）: wake → 无存活 agent → 新建 → agent/created → succeeded → 投递 ✅
+消息2（群聊）: wake → <span class="bad">已活短路，无 succeeded</span>
+               deliverer 等 5s→10s→…→30s，重试 5 次全落空
+               → deliver.wake.failed ERROR，消息丢弃 ❌
+消息3…N:      同消息2，全部丢弃 ❌
+
+实测日志: wake.already-live ×27、succeeded ×1、agent-created ×1</pre>
+
+<h3>4. 为什么各自的单测都没抓到</h3>
+<div class="callout">
+deliverer 单测：mock 的 eventCenter，手动 publish succeeded——永远等得到。<br>
+companion-bot 单测：只验 wakeUp 各分支的动作，不验「每次 wake 是否都有 succeeded 回应」。<br>
+<strong>契约级缺陷的特征：两边各自收敛于自己的设计文档，接缝语义没人验。</strong>e2e 就是把接缝跑一遍才现形。
+</div>
+
+<h3>5. 修复（你拍板方案 A）</h3>
+<div class="callout fix">
+已活短路<strong>同属成功路径</strong>（发送方契约：唤醒确认 = agent 活着受理），补发 succeeded，source 用存活 session id：<br>
+<code>wake.ts</code> already-live 分支 → <code>eventCenter.publish('companion-bot.wake.succeeded')</code>
+</div>
+
+<h2>二、D4：D1 的补发闭合了前缀匹配环路 → 事件风暴</h2>
+
+<h3>1. 导火索：event-center 的点号前缀匹配</h3>
+<p>dsh-event-center 的 <code>matches()</code> 语义是<strong>前缀</strong>匹配：</p>
+<pre>eventName.startsWith(subName + '.')  →  命中</pre>
+<p>所以订阅 <code>companion-bot.wake</code> 会同时收到 <code>companion-bot.wake.succeeded</code>——这在 e2e 收敛检查阶段就被「备查」标注过（当时判断 napcat 侧订阅的是 succeeded 无歧义，<strong>但 companion-bot 侧的 wake 订阅会中招</strong>）。</p>
+
+<h3>2. 为什么 D1 修复前不回环</h3>
+<pre class="seq">D1 修复前:  succeeded 只在 agent/created 发布
+           而创建动作<b>不是</b> wake 订阅回调触发的
+           → 环路在「创建」这一环天然断开（表现为 D1 断链，不表现为循环）
+
+D1 修复后:  already-live 分支也 publish succeeded
+           → 整个环路全部落在 wake 订阅回调内部：</pre>
+
+<h3>3. 回环结构（每圈全是微任务，无 I/O 拦截）</h3>
+<pre class="seq">publish succeeded
+    │
+    ▼  前缀匹配命中「订阅 companion-bot.wake」
+onWake 回调
+    │
+    ▼
+wakeUp() → 已活短路 → <span class="bad">publish succeeded</span>
+    │                      │
+    └──────────────────────┘  无限循环，单圈无任何 await 网络 I/O</pre>
+
+<h3>4. 实测规模</h3>
+<table>
+  <tr><th>口径</th><th>D4 风暴轮</th><th>修复后</th></tr>
+  <tr><td>事件总量</td><td class="bad">107,551</td><td class="good">24</td></tr>
+  <tr><td>wake.succeeded</td><td class="bad">107,535（99.98%）</td><td class="good">8</td></tr>
+  <tr><td>真实 wake</td><td>8</td><td>8</td></tr>
+  <tr><td>wake : succeeded : agent</td><td class="bad">8 : 107535 : 8</td><td class="good">8 : 8 : 8（严格 1:1）</td></tr>
+</table>
+<p>功能语义上 16/16 用例全过（每圈都是 no-op 短路），但 CPU 打满、日志爆炸、event-center 内存持续上涨——生产必现。</p>
+
+<h3>5. 修复与取舍</h3>
+<div class="callout fix">
+<code>subscription/index.ts</code> wake 订阅回调加本名过滤：<br>
+<code>event.name !== 'companion-bot.wake' → return</code><br><br>
+<strong>为什么这是对的不是 hack</strong>：设计节写的订阅语义就是本名（「订阅 name：companion-bot.wake」），前缀匹配是 event-center 的实现 artifact，过滤是<strong>恢复设计语义</strong>。
+</div>
+<table>
+  <tr><th>候选修法</th><th>判断</th></tr>
+  <tr><td>wake 订阅本名过滤（采用）</td><td>一处 if，对齐设计语义，零契约变更</td></tr>
+  <tr><td>succeeded 改名换命名空间（如 wake-done）</td><td>要动两个插件的设计节红线，只能用户亲手改，不选</td></tr>
+  <tr><td>改 event-center 的 matches() 精确匹配</td><td>全局语义，其他插件可能依赖前缀匹配（如 wake.succeeded 订阅方想收子事件），动它风险外溢</td></tr>
+</table>
+
+<h2 class="ok">三、修复后全链</h2>
+<pre class="seq">消息N（任意条）: publish wake
+                   │
+                   ▼  前缀命中 wake 订阅 + 本名过滤通过
+                 wakeUp()
+                   │
+         ┌─────────┼─────────┐
+      已活        resume      新建
+         │         │           │
+     补发       agent/created  agent/created
+     succeeded      │           │
+         └─────────┴───────────┘
+                   ▼
+           publish succeeded（每次 wake 恰好一条）
+                   │
+                   ▼  deliverer 放行
+           publish companion-bot.agent → buffer 攒批 → LLM → 出站</pre>
+
+<p class="muted">回归实证：16/16 PASS；eventCounts total=24（wake 8 / succeeded 8 / agent 8）；companion-bot 单测 25/25；两条修复记录分别落在 subscription-prime.md 修订记录第 9、10 条。</p>
+
+</body>
+</html>

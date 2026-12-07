@@ -1,0 +1,44 @@
+media:
+  analyze:
+    cache:
+      enabled: true
+      retentionDays: 7
+    image:
+      provider: host
+      aliyun:
+        enabled: false
+        model: ''
+        baseUrl: ''
+        apiKey: ''
+    audio:
+      provider: host
+      aliyun:
+        enabled: false
+        model: ''
+        baseUrl: ''
+        apiKey: ''
+    video:
+      provider: host
+      aliyun:
+        enabled: false
+        model: ''
+        baseUrl: ''
+        apiKey: ''
+  generate:
+    caps:
+      image: 20
+      video: 3
+      audio: 20
+    audio:
+      provider: aliyun
+      aliyun:
+        enabled: false
+        model: qwen-audio-3.1-tts-plus
+        baseUrl: ''
+        enrollBaseUrl: ''
+        apiKey: ''
+        instruction: ''
+        preprocess: true
+        volumeNormalization: true
+        maxPromptAudioLength: 30
+        retentionDays: 7

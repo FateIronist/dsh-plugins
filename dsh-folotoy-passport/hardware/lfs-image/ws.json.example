@@ -1,0 +1,6 @@
+{
+  "url": "wss://example.invalid:2053/folotoy-passport/ws",
+  "token": "",
+  "buffer_size": 2048,
+  "device_name": ""
+}

@@ -1,0 +1,56 @@
+{
+  "scenario": "sessionid",
+  "bootMs": 1122,
+  "results": [
+    {
+      "id": "B0a",
+      "name": "cordis 树装配 settle",
+      "result": "PASS",
+      "evidence": "fiberState=2 bootMs=1122 scenario=sessionid"
+    },
+    {
+      "id": "B0b",
+      "name": "ws-engine 连上 fake NapCat",
+      "result": "PASS",
+      "evidence": "ws client count>0 on :3000"
+    },
+    {
+      "id": "E16",
+      "name": "sessionId 配错降级：warn mismatch → 取本预设最新 session 恢复（不新建）",
+      "result": "FAIL",
+      "evidence": "mismatch=true resumedId=companion-bot-d42080db-1a19-45d8-83a6-2a24e5637a9a inPersisted=true wake.created=false llmAfter=0 persistedSessions=[companion-bot-51da117e-b25b-41db-a6ed-5dd56ffe4638,companion-bot-d42080db-1a19-45d8-83a6-2a24e5637a9a]"
+    },
+    {
+      "id": "E16b",
+      "name": "降级恢复后会话单一（live agents=1）",
+      "result": "PASS",
+      "evidence": "liveAgents=1"
+    }
+  ],
+  "agentCreated": [
+    {
+      "at": 1795236069175,
+      "sessionId": "companion-bot-d42080db-1a19-45d8-83a6-2a24e5637a9a"
+    }
+  ],
+  "events": [
+    {
+      "at": 1795236069146,
+      "name": "companion-bot.act.wake",
+      "source": "qq-napcat",
+      "id": "1f51ac51-ec31-4150-992c-3fad3a0308c2"
+    },
+    {
+      "at": 1795236069174,
+      "name": "companion-bot.act.wake-succeeded",
+      "source": "companion-bot-agent:companion-bot-d42080db-1a19-45d8-83a6-2a24e5637a9a",
+      "id": "dffe84a8-86f2-4ca0-b1cb-95a42431628f"
+    },
+    {
+      "at": 1795236069174,
+      "name": "companion-bot.agent",
+      "source": "qq-napcat",
+      "id": "6d45f2ec-c97f-487e-b1bf-1b3bd105906a"
+    }
+  ]
+}

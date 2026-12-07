@@ -1,0 +1,19 @@
+folotoyPassport:
+  wsServer:
+    host: '127.0.0.1'
+    port: 47213
+    token: ''
+  req:
+    timeoutMs: 30000
+  localize:
+    retentionDays: 7
+  touchpoint:
+    clientId: ''                   # 必填：= touchpoint.clients[].sessionId；空则收件不启动
+    requestTimeoutMs: 30000
+
+companionBot:
+  system-injection:
+    system:
+      - name: companion-bot:touchpoint.folotoy-passport
+        order: 300
+        file: /companion-bot/system/touchpoint/folotoy-passport.md

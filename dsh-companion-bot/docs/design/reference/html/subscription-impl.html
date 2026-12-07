@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>subscription-prime 实现同步 · wake 订阅 × pipe-chain × 唤醒链</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0d1117;
+      --surface-raised: #161b22;
+      --border: #21262d;
+      --border-strong: #30363d;
+      --text: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent: #58a6ff;
+      --accent-warm: #d29922;
+      --ok: #3fb950;
+      --ok-bg: #0f3d1f;
+      --bad: #f85149;
+      --bad-bg: #3d0f0f;
+      --mono: "SF Mono", "JetBrains Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      background: var(--bg);
+    }
+
+    body {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 3rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.65;
+      color: var(--text);
+    }
+
+    .page-header {
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    .page-header h1 {
+      font-size: 1.85rem;
+      font-weight: 700;
+      margin: 0 0 0.4rem;
+      letter-spacing: -0.02em;
+    }
+
+    .page-header p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-top: 1.5rem;
+    }
+
+    h2 {
+      font-size: 1.4rem;
+      margin: 0 0 0.75rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border-strong);
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    h3 {
+      margin: 0 0 0.75rem;
+      font-size: 1.1rem;
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    h4 {
+      margin: 0 0 0.2rem;
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .signature {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 0.15rem 0.45rem;
+      display: inline-block;
+      margin-bottom: 0.5rem;
+    }
+
+    p { margin: 0.5rem 0; color: #c9d1d9; }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.6rem 0.85rem;
+      text-align: left;
+      vertical-align: top;
+      color: #c9d1d9;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    tr:hover td { background: rgba(88, 166, 255, 0.04); }
+
+    th {
+      background: var(--surface-raised);
+      font-weight: 600;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: var(--surface-raised);
+      color: var(--text);
+      padding: 0.15rem 0.4rem;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .method {
+      margin-top: 1.25rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .method:first-of-type {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
+    .mermaid {
+      background: transparent;
+      margin: 0.75rem 0 0.25rem;
+    }
+
+    .note {
+      margin-top: 2rem;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 720px) {
+      body { padding: 1.5rem 1rem 2.5rem; }
+      .card { padding: 1rem; }
+      .page-header h1 { font-size: 1.5rem; }
+      h2 { font-size: 1.2rem; }
+      h3 { font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <h1>subscription-prime 实现同步</h1>
+    <p>wake 订阅 × pipe-chain × 缓冲队列 × 唤醒链——事件进 Agent 前的全部逻辑</p>
+  </header>
+
+  <section class="card">
+    <h2>文件结构</h2>
+    <table>
+      <thead>
+        <tr><th>文件</th><th>职责</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>src/subscription/index.ts</code></td><td>装配：wake 非独占订阅 + agent/created 建链 + 注册 publish_event 工具 + 独占订阅 + 发 wake.succeeded</td></tr>
+        <tr><td><code>src/subscription/wake.ts</code></td><td>唤醒链：session 解析 + agent 恢复/新建 + model 解析 + 对外导出 wake（§3）</td></tr>
+        <tr><td><code>src/subscription/tool.ts</code></td><td>publish_event 工具（§4）：name/group/res_name 校验 + source 自动填</td></tr>
+        <tr><td><code>src/subscription/pipe-chain.ts</code></td><td>pipe 注册与链构建（对外服务 companionBotPipes 落点）</td></tr>
+        <tr><td><code>src/subscription/pipes/buffer-queue.ts</code></td><td>攒批缓冲 pipe：满 size 或超时才 flush</td></tr>
+        <tr><td><code>src/subscription/pipes/end.ts</code></td><td>链尾投递 pipe：钉权限 + event json 一次 followup</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h3>src/subscription/index.ts</h3>
+
+    <section class="method">
+      <h4>applySubscription</h4>
+      <div class="signature">applySubscription(ctx, eff, deps, log): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["非独占订阅 wake 事件<br>回调调 wakeUp，失败记 error"]:::default --> B["订阅 dispose 转挂本插件 ctx.effect<br>随插件销毁一并释放"]:::default
+    B --> C["监听 agent/created（本预设会话）"]:::default
+    C --> D["建 pipe-chain：buffer-queue + end<br>外部 pipe 按优先级插入"]:::default
+    D --> DT["注册 publish_event 工具<br>挂 agent 作用域，随会话销毁"]:::default
+    DT --> E{"独占订阅 companion-bot.agent<br>抢占成功？"}:::decision
+    E -- 否 --> F["记 error 并上抛<br>agent 创建回滚<br>第二个唤醒请求被独占锁挡在这里"]:::endBad
+    E -- 是 --> G["订阅与链的 dispose 挂 agent.ctx.effect<br>随会话销毁一并拆除"]:::default
+    G --> H["发布 wake.succeeded<br>发送方等它再发正式消息"]:::endOk
+      </pre>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>src/subscription/wake.ts</h3>
+
+    <section class="method">
+      <h4>wake（对外导出，§3）</h4>
+      <div class="signature">wake(ctx, attemptWaitMs = [5s, 15s, 30s]): Promise&lt;void&gt;</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["读 companionBot conf 行"]:::default --> B{"conf 行 resolve？"}:::decision
+    B -- 否 --> BF["记 error 并 reject<br>fail-loud"]:::endBad
+    B -- 是 --> C["解析目标 session<br>（与 wakeUp 同口径）"]:::default
+    C --> D{"目标 agent 已存活？"}:::decision
+    D -- 是 --> DS["直接 return<br>（订阅本就就绪）"]:::endOk
+    D -- 否 --> S["订阅唤醒成功通知<br>先行于发布，防通知飞走"]:::default
+    S --> P["发布 companion-bot.act.wake<br>携 resname 等于 companion-bot.result.act.wake<br>空等于不回复，请求-回执事件必须声明"]:::default
+    P --> W{"在退避窗口内<br>等到成功通知？"}:::decision
+    W -- 是 --> WS["return"]:::endOk
+    W -- 否 --> R{"重发达 3 次？"}:::decision
+    R -- 否 --> RW["按 5 到 30s 退避后重发"]:::default
+    RW --> P
+    R -- 是 --> RF["记 error 并 reject<br>fail-loud"]:::endBad
+      </pre>
+      <p>导出函数而非 service：preset 子树服务的 isolate realm 对宿主根不可见，函数走 eventCenter（root 层）无 realm 阻碍。包子路径 <code>@fateironist/dsh-companion-bot/wake</code> 导出。</p>
+    </section>
+
+    <section class="method">
+      <h4>wakeUp</h4>
+      <div class="signature">wakeUp(ctx, eff, log): Promise&lt;void&gt;</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["列出持久化会话快照<br>读取失败按空列表兜底"]:::default --> B["过滤本预设会话<br>按创建时间降序，平手比事件数"]:::default
+    B --> C{"配置的 sessionId 非空？"}:::decision
+    C -- 是 --> D{"该会话存在于列表？"}:::decision
+    D -- 是 --> T["目标 = 配置的 sessionId"]
+    D -- 否 --> W["warn，目标 = 本预设最新会话"]
+    C -- 否 --> N["目标 = 本预设最新会话"]
+    T --> X{"目标存在？"}:::decision
+    W --> X
+    N --> X
+    X -- 否 --> NEW["新建分支"]
+    X -- 是 --> L{"该 agent 已存活？"}:::decision
+    L -- 是 --> R0["直接返回"]:::endOk
+    L -- 否 --> RS["resume 恢复会话（带 setup 绑定 preset）"]
+    RS --> RF{"resume 成功？"}:::decision
+    RF -- 是 --> R1["返回"]:::endOk
+    RF -- 否 --> RW["warn，落回新建<br>持久化会话损坏不令唤醒永久失败"]:::default
+    RW --> NEW
+    NEW --> M["resolveModel 解析模型"]:::default
+    M --> MU{"模型解析得出？"}:::decision
+    MU -- 否 --> MW["warn，不带模型创建<br>由 agent loop 报错兜底"]:::default
+    MU -- 是 --> MC["带 provider/model 创建"]
+    MW --> C1["create 新建会话（带 setup 绑定 preset）"]:::endOk
+    MC --> C1
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>resolveModel</h4>
+      <div class="signature">resolveModel(configured, currentSelection): WakeModel | undefined</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A{"配置的 provider 与 model 双非空？"}:::decision
+    A -- 是 --> B["返回配置值"]:::endOk
+    A -- 否 --> C["取宿主默认模型选择"]:::default
+    C --> D{"宿主选择有值？"}:::decision
+    D -- 是 --> E["返回宿主选择"]:::endOk
+    D -- 否 --> F["返回 undefined<br>不带模型创建"]:::endBad
+      </pre>
+      <p>存在性无注册表查询口，配错的 model 不在此处拦。</p>
+    </section>
+
+    <section class="method">
+      <h4>listSessions</h4>
+      <div class="signature">listSessions(ctx, preset, log): Promise&lt;SessionSnapshot[]&gt;（私有）</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["调持久化服务列出全部会话"]:::default --> B{"读取成功？"}:::decision
+    B -- 是 --> C["返回会话快照列表"]:::endOk
+    B -- 否 --> D["记 warn<br>返回空列表，不阻塞唤醒"]:::endBad
+      </pre>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>src/subscription/tool.ts</h3>
+
+    <section class="method">
+      <h4>registerPublishEventTool</h4>
+      <div class="signature">registerPublishEventTool(agentCtx, sessionId, log): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["defineTool 定义 publish_event<br>参数 name 必给、payload 任意 json、group/res_name 可选"]:::default --> B["经 agentCtx.tools.register 挂本 agent 作用域"]:::default
+    B --> C["dispose 挂 agent.ctx.effect<br>随会话销毁"]:::endOk
+      </pre>
+      <p>占位工具（§4）：Agent 一般不经此发事件，为未来预留。</p>
+    </section>
+
+    <section class="method">
+      <h4>execute</h4>
+      <div class="signature">execute(args): Promise&lt;{ id }&gt;</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A{"event name 通过中心校验？"}:::decision
+    A -- 否 --> B["抛错，不落事件"]:::endBad
+    A -- 是 --> AG{"group 给了且非空？"}:::decision
+    AG -- 否 --> AH{"group 为空串？"}:::decision
+    AH -- 是 --> BF["抛错，不落事件"]:::endBad
+    AH -- 否 --> AR
+    AG -- 是 --> AR{"res_name 给了？"}:::decision
+    AR -- 是 --> AS{"合法 name 且非 *？"}:::decision
+    AS -- 否 --> BR["抛错，不落事件"]:::endBad
+    AS -- 是 --> C
+    AR -- 否 --> C["发布到 event-center<br>source 自动填 companion-bot-agent 加会话号<br>payload 缺省空对象<br>res_name 非空进信封顶层 resname<br>group 经第二参数透传，缺省全局"]:::default
+    C --> D["返回事件 id"]:::endOk
+      </pre>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>src/subscription/pipe-chain.ts</h3>
+
+    <section class="method">
+      <h4>register</h4>
+      <div class="signature">register(name, factory, priority = 100): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A{"同名 pipe 已注册？"}:::decision
+    A -- 是 --> B["抛错，拒绝重复注册"]:::endBad
+    A -- 否 --> C["登记 name/factory/priority<br>priority 默认 100<br>同优先级按登记顺序"]:::endOk
+      </pre>
+      <p>对外以 ctx 服务暴露，供其他插件插入自定义 pipe（preset 作用域内可达）。</p>
+    </section>
+
+    <section class="method">
+      <h4>build</h4>
+      <div class="signature">build(builtins): AgentPipe</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["合并外部登记 pipe 与内置 pipe"]:::default --> B["排序：priority 升序<br>同 priority 按登记顺序"]:::default
+    B --> C["链尾先放一个空 sink"]:::default
+    C --> D["从尾到头逐段调 factory<br>把下游包进本段"]:::default
+    D --> E["返回链头<br>链头 process 即投递入口<br>dispose 逆序拆除各段，单段抛错不阻断其余"]:::endOk
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>deliver（链头 process）</h4>
+      <div class="signature">process(event): void（链头入口）</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["收到 event，交链头"]:::default --> B["按序执行链：pipe 收 event 出 event<br>逐段传给下一个"]:::default
+    B --> C["链尾 end 收最终 event<br>json 直发 Agent"]:::endOk
+      </pre>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>src/subscription/pipes/buffer-queue.ts</h3>
+
+    <section class="method">
+      <h4>process</h4>
+      <div class="signature">process(event): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["现读 volatile 配置并钳位<br>size 小于 1 按 1，timeoutMs 小于 0 按 0<br>首次遇非法值一次性 warn"]:::default --> B{"队列当前为空？"}:::decision
+    B -- 是 --> C["记 armedAt<br>启动超时计时"]
+    B -- 否 --> D["event 入队"]
+    C --> D
+    D --> E{"队列已满 size？"}:::decision
+    E -- 是 --> F["flush"]:::default
+    E -- 否 --> G["挂着：等下一事件<br>或超时计时到点"]:::default
+    G -. 新事件 .-> B
+    G -. 超时到点 .-> F
+      </pre>
+      <p>只有队列从空转非空才启动超时计时，flush 后计时关闭——配置现读现钳，热更即时生效。</p>
+    </section>
+
+    <section class="method">
+      <h4>flush</h4>
+      <div class="signature">flush(): void（内部）</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["关掉超时计时"]:::default --> B{"队列空？"}:::decision
+    B -- 是 --> C["直接返回"]:::endOk
+    B -- 否 --> D["取出全部批次，清空队列<br>日志带批次条数与等待时长"]:::default
+    D --> E["包装成特殊事件<br>原 event 数组进 payload<br>发给下游 end"]:::endOk
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>dispose</h4>
+      <div class="signature">dispose(): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["停掉超时计时"]:::default --> B["丢弃队列剩余"]:::endOk
+      </pre>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>src/subscription/pipes/end.ts</h3>
+
+    <section class="method">
+      <h4>process</h4>
+      <div class="signature">process(event): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["现读权限配置<br>pinPermission 钉权限（见 agent-base-prime）"]:::default --> B["event 完整 json<br>经宿主投递接口一次 followup"]:::default
+    B --> C{"投递成功？"}:::decision
+    C -- 是 --> D["记 debug 日志"]:::endOk
+    C -- 否 --> E["记 error，不抛出<br>flush 可能由定时器触发<br>外层无调用栈可接重抛"]:::endBad
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>dispose</h4>
+      <div class="signature">dispose(): void</div>
+      <p>无操作——链尾无资源可拆。</p>
+    </section>
+  </section>
+
+  <div class="note">
+    流程图使用 Mermaid.js 渲染，优先走 CDN；CDN 不可达时会自动回落到同目录的 <code>mermaid.min.js</code>。
+    本页只写逻辑结构，不写错误码字符串、路径常量、日志事件名等运行时细节；细节以 prime 文档正文为准。
+  </div>
+
+  <script>
+    function loadLocalMermaid() {
+      var s = document.createElement('script');
+      s.src = './mermaid.min.js';
+      s.onload = initMermaid;
+      s.onerror = function () { console.error('Mermaid 本地 fallback 也加载失败'); };
+      document.head.appendChild(s);
+    }
+    function initMermaid() {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        themeVariables: {
+          primaryColor: '#161b22',
+          primaryTextColor: '#e6edf3',
+          primaryBorderColor: '#58a6ff',
+          lineColor: '#8b949e',
+          secondaryColor: '#161b22',
+          tertiaryColor: '#161b22',
+          background: '#000000',
+          mainBkg: '#161b22',
+          secondBkg: '#161b22',
+          nodeBorder: '#58a6ff',
+          nodeTextColor: '#e6edf3',
+          edgeLabelBackground: '#0d1117',
+          edgeLabelColor: '#8b949e',
+          arrowheadColor: '#8b949e',
+          fontFamily: 'inherit',
+          fontSize: '14px'
+        },
+        flowchart: {
+          useMaxWidth: true,
+          htmlLabels: true,
+          curve: 'basis',
+          padding: 16,
+          nodeSpacing: 48,
+          rankSpacing: 64
+        }
+      });
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" onload="initMermaid()" onerror="loadLocalMermaid()"></script>
+
+</body>
+</html>

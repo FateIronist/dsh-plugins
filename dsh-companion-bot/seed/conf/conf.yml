@@ -1,0 +1,31 @@
+companionBot:
+  subscription:
+    preset: companion-bot
+    sessionId: ''
+    buffer:
+      size: 10
+      timeoutMs: 5000
+    model:
+      provider: ''
+      model: ''
+  agent-base:
+    permission:
+      approval: never
+      sandbox: danger-full-access
+  system-injection:
+    system:
+      - name: companion-bot:character
+        order: 0
+        file: /companion-bot/system/character.md
+      - name: companion-bot:touchpoint-client
+        order: 290
+        file: /companion-bot/system/touchpoint-client.md
+      - name: companion-bot:schedules
+        order: 295
+        file: /companion-bot/system/schedules.md
+      - name: companion-bot:agent-base
+        order: 408
+        file: /companion-bot/system/agentbase.md
+      - name: companion-bot:seed-updates
+        order: 430
+        file: /companion-bot/system/seed-updates.md

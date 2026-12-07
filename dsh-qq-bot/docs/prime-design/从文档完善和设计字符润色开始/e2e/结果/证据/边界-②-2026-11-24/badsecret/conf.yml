@@ -1,0 +1,43 @@
+{
+  "qqBot":
+    {
+      "appId": "pdt-app",
+      "appSecret": "wrong-secret",
+      localize: { enabled: true, maxFileMb: 100, retentionDays: 7 },
+      whitelist: { private: [], group: [] },
+      gate: { requireMentionInGroup: false, ignoreOtherMentions: false }
+    },
+  "companionBot":
+    {
+      "subscription":
+        {
+          "preset": "companion-bot",
+          "sessionId": "",
+          "buffer": { "size": 10, "timeoutMs": 800 },
+          "model": { "provider": "pdt-fake", "model": "pdt-fake-model" }
+        },
+      "agent-base": { "permission": { "approval": "never", "sandbox": "danger-full-access" } },
+      system-injection:
+        {
+          system:
+            [
+              {
+                  name: companion-bot:agent-base,
+                  order: 408,
+                  file: /companion-bot/system/agentbase.md
+                }
+            ]
+        }
+    },
+  base:
+    {
+      seed: { default: create-if-not-absent, rules: [] },
+      log: { outputs: [ { level: INFO, outputType: file, file: base.jsonl } ] }
+    },
+  folotoyPassport:
+    {
+      wsServer: { port: 47213, token: "" },
+      req: { timeoutMs: 30000 },
+      localize: { retentionDays: 7 }
+    }
+}

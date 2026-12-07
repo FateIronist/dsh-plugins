@@ -1,0 +1,328 @@
+{
+  "scenarios": [
+    "main",
+    "nocreds",
+    "badsecret"
+  ],
+  "realDirs": {
+    "@fateironist/dsh-base": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-base",
+      "symlink": false,
+      "isDir": true
+    },
+    "@fateironist/dsh-companion-bot": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-companion-bot",
+      "symlink": false,
+      "isDir": true
+    },
+    "@fateironist/dsh-event-center": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-event-center",
+      "symlink": false,
+      "isDir": true
+    },
+    "@fateironist/dsh-qq-bot": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-qq-bot",
+      "symlink": false,
+      "isDir": true
+    },
+    "@fateironist/dsh-qq-napcat": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-qq-napcat",
+      "symlink": false,
+      "isDir": true
+    },
+    "@fateironist/dsh-folotoy-passport": {
+      "path": "/tmp/pdt-qq-e2e2/profiles/web/node_modules/@fateironist/dsh-folotoy-passport",
+      "symlink": false,
+      "isDir": true
+    }
+  },
+  "results": [
+    {
+      "scenario": "main",
+      "id": "E0a",
+      "name": "装配 settle + qq-bot 行 active + 4 中间件",
+      "result": "PASS",
+      "evidence": "row=2 mw=4 bots=1"
+    },
+    {
+      "scenario": "main",
+      "id": "E20",
+      "name": "qqBot 行缺字段回落默认（localize/whitelist/gate 全默认）",
+      "result": "PASS",
+      "evidence": "localize={\"enabled\":true,\"maxFileMb\":100,\"retentionDays\":7} whitelist={\"private\":[],\"group\":[]} gate={\"requireMentionInGroup\":false,\"ignoreOtherMentions\":false}"
+    },
+    {
+      "scenario": "main",
+      "id": "E1",
+      "name": "附件缺 content_type：按 url 本地化（非语音分支），url 改写、投递",
+      "result": "PASS",
+      "evidence": "status=done rewritten=/tmp/pdt-qq-e2e2/homes/main/data/fateironist-dsh/qq-bot/localize/2026-11-24/http%3A%2F%2F127.0.0.1%3A59060%2Fnoctype-1795506373207-184689.png（http://127.0.0.1:59060/noctype-1795506373207-184689.png）"
+    },
+    {
+      "scenario": "main",
+      "id": "E2",
+      "name": "附件 url 为空：不本地化（无改写）、消息照常投递",
+      "result": "PASS",
+      "evidence": "url=\"\""
+    },
+    {
+      "scenario": "main",
+      "id": "E3",
+      "name": "语音附件无 voice_wav_url：回退 url 本地化",
+      "result": "PASS",
+      "evidence": "status=done url=/tmp/pdt-qq-e2e2/homes/main/data/fateironist-dsh/qq-bot/localize/2026-11-24/http%3A%2F%2F127.0.0.1%3A59060%2Fvonly-1795506373314-258724.amr（http://127.0.0.1:59060/vonly-1795506373314-258724.amr）"
+    },
+    {
+      "scenario": "main",
+      "id": "E4",
+      "name": "msgElements 为空数组：不抛错，顶层附件正常本地化、投递",
+      "result": "PASS",
+      "evidence": "status=done"
+    },
+    {
+      "scenario": "main",
+      "id": "E5",
+      "name": "msgElements 异常（null 元素）：本地化抛错被捕获（localize.failed）、消息仍投递、url 不改写",
+      "result": "PASS",
+      "evidence": "delivered=true urlUnchanged=true localizeFailedDelta=1"
+    },
+    {
+      "scenario": "main",
+      "id": "E7",
+      "name": "whitelist 空数组 = 全允许：非白名单 sender 也投递",
+      "result": "PASS",
+      "evidence": "delivered=true"
+    },
+    {
+      "scenario": "main",
+      "id": "E8",
+      "name": "senderIsBot=true 自消息：不投递、不建本地化目录",
+      "result": "PASS",
+      "evidence": "delivered=false dir=false"
+    },
+    {
+      "scenario": "main",
+      "id": "E9",
+      "name": "gate 默认 require=false：ignoreOtherMentions 语义无效果，@他人群消息仍投递",
+      "result": "PASS",
+      "evidence": "delivered=true"
+    },
+    {
+      "scenario": "main",
+      "id": "E10",
+      "name": "guild/dm 消息：SDK deriveReplyTarget 返回 null，dispatch 不派发、不投递、不建目录",
+      "result": "PASS",
+      "evidence": "guild={\"dispatched\":false} dm={\"dispatched\":false} delivered=false"
+    },
+    {
+      "scenario": "main",
+      "id": "E11",
+      "name": "下载返回 500：句柄 failed、消息仍投递",
+      "result": "PASS",
+      "evidence": "status=failed delivered=true"
+    },
+    {
+      "scenario": "main",
+      "id": "E12",
+      "name": "HEAD 无 content-length：按 0 处理，正常下载 done + 文件落盘",
+      "result": "PASS",
+      "evidence": "status=done file=true"
+    },
+    {
+      "scenario": "main",
+      "id": "E13",
+      "name": "GET 落盘超限（头小体大）：删半截文件 + 句柄 size-overflow、不残留 file、仍投递",
+      "result": "PASS",
+      "evidence": "status=size-overflow fileGone=true delivered=true"
+    },
+    {
+      "scenario": "main",
+      "id": "E14",
+      "name": "坏 handle.json（同日命中复用）：touch 解析失败被吞、不崩、仍投递、无半截文件",
+      "result": "PASS",
+      "evidence": "delivered=true handleIntact=true file=false"
+    },
+    {
+      "scenario": "main",
+      "id": "E15",
+      "name": "localize 根下散文件：扫描跳过非目录、不崩、新文件正常 done、散文件保留",
+      "result": "PASS",
+      "evidence": "done=true strayKept=true"
+    },
+    {
+      "scenario": "main",
+      "id": "E16",
+      "name": "file:// 非 http(s) url：fetch 拒绝 → 句柄 failed、不落文件、不泄漏敏感内容、仍投递",
+      "result": "PASS",
+      "evidence": "status=failed noFile=true leaked=false delivered=true"
+    },
+    {
+      "scenario": "main",
+      "id": "E17",
+      "name": "同 url 重复（同日）：单文件夹、二次消息指向同一本地路径",
+      "result": "PASS",
+      "evidence": "folders=1 rewritten=/tmp/pdt-qq-e2e2/homes/main/data/fateironist-dsh/qq-bot/localize/2026-11-24/http%3A%2F%2F127.0.0.1%3A59060%2Fdup2-1795506376841-92736.png（http://127.0.0.1:59060/dup2-1795506376841-92736.png）"
+    },
+    {
+      "scenario": "main",
+      "id": "E18",
+      "name": "跨日期同名冲突（今日已存在）：收敛到今日单文件夹、今日文件不被旧数据覆盖",
+      "result": "PASS",
+      "evidence": "rewritten=/tmp/pdt-qq-e2e2/homes/main/data/fateironist-dsh/qq-bot/localize/2026-11-24/http%3A%2F%2F127.0.0.1%3A59060%2Fconflict-1795506376949-200639.png（http://127.0.0.1:59060/conflict-1795506376949-200639.png） todayFile=NEW yesterdayStill=false"
+    },
+    {
+      "scenario": "main",
+      "id": "E19",
+      "name": "localize.enabled=false：不改写 url、不建目录、仍投递",
+      "result": "PASS",
+      "evidence": "url=http://127.0.0.1:59060/off2-1795506377410-616983.png dir=false"
+    },
+    {
+      "scenario": "main",
+      "id": "E21",
+      "name": "volatile maxFileMb 负数：被接受（无 min 校验）、附件一律 size-overflow、不崩、仍投递",
+      "result": "PASS",
+      "evidence": "status=size-overflow delivered=true"
+    },
+    {
+      "scenario": "main",
+      "id": "E6",
+      "name": "群消息缺 groupOpenid（whitelist.group 非空）：SDK deriveReplyTarget 返回 null，dispatch 不派发、不投递",
+      "result": "PASS",
+      "evidence": "dispatched=false delivered=false"
+    },
+    {
+      "scenario": "main",
+      "id": "E6b",
+      "name": "群 openid 未命中 whitelist.group：截断 + qqbot.whitelist.rejected debug",
+      "result": "PASS",
+      "evidence": "delivered=false rejectedLog=true"
+    },
+    {
+      "scenario": "main",
+      "id": "E22",
+      "name": "whitelist.private 非数组：schema 校验兜底（conf.key.rejected）、回落默认 []、消息仍投递、不崩",
+      "result": "PASS",
+      "evidence": "rejectedLog=true delivered=true"
+    },
+    {
+      "scenario": "main",
+      "id": "E23",
+      "name": "非法 type：返回 { ok:false, error:未知 type }，不抛",
+      "result": "PASS",
+      "evidence": "r={\"ok\":false,\"error\":\"未知 type：bogus\"}"
+    },
+    {
+      "scenario": "main",
+      "id": "E24",
+      "name": "缺 target（schema 外直调）：抛可捕获错误（不崩进程）；正常工具路径由 schema 拦截",
+      "result": "PASS",
+      "evidence": "threw=true msg=Cannot read properties of undefined (reading 'scope')"
+    },
+    {
+      "scenario": "main",
+      "id": "E25",
+      "name": "stream 传 group：返回 { ok:false, error:stream 仅支持 c2c }",
+      "result": "PASS",
+      "evidence": "r={\"ok\":false,\"error\":\"stream 仅支持 c2c 且必须带 target.msgId\"}"
+    },
+    {
+      "scenario": "main",
+      "id": "E26",
+      "name": "stream c2c 缺 target.msgId：返回 { ok:false }",
+      "result": "PASS",
+      "evidence": "r={\"ok\":false,\"error\":\"stream 仅支持 c2c 且必须带 target.msgId\"}"
+    },
+    {
+      "scenario": "main",
+      "id": "E27",
+      "name": "type=keyboard 缺 keyboard：返回 { ok:false, error 需提供 keyboard }",
+      "result": "PASS",
+      "evidence": "r={\"ok\":false,\"error\":\"type=keyboard 需提供 keyboard\"}"
+    },
+    {
+      "scenario": "main",
+      "id": "E28",
+      "name": "image 缺 media 源：返回 { ok:false, error media 需提供 url/localPath }",
+      "result": "PASS",
+      "evidence": "r={\"ok\":false,\"error\":\"media 需提供 url 或 localPath\"}"
+    },
+    {
+      "scenario": "main",
+      "id": "E29",
+      "name": "media 同时给 url+localPath：SDK 单一来源校验 → { ok:false, error exactly one source }",
+      "result": "PASS",
+      "evidence": "r={\"ok\":false,\"error\":\"uploadMedia: provide exactly one source\"}"
+    },
+    {
+      "scenario": "main",
+      "id": "E30",
+      "name": "fake 抛 ApiError(403,40001)：返回 { ok:false, error, httpStatus:403, bizCode:40001 }，不抛",
+      "result": "PASS",
+      "evidence": "r={\"ok\":false,\"error\":\"forbidden: no permission\",\"httpStatus\":403,\"bizCode\":40001}"
+    },
+    {
+      "scenario": "main",
+      "id": "E31",
+      "name": "sendFile 非 ApiError 权限错误：透传 error、无 httpStatus/bizCode（不静默降级）",
+      "result": "PASS",
+      "evidence": "r={\"ok\":false,\"error\":\"permission denied: file upload not authorized\"}"
+    },
+    {
+      "scenario": "main",
+      "id": "E32",
+      "name": "wake 超时 reject（40ms 窗口、无 responder）：抛「wake 超时」、发布 act.wake、绝无 companion-bot.agent",
+      "result": "PASS",
+      "evidence": "rejected=true msg=companion-bot: wake 超时（1 次重发未等到唤醒成功通知） pubActWake=true pubAgent=false"
+    },
+    {
+      "scenario": "main",
+      "id": "E34",
+      "name": "qq-bot 包缺失时 preset fail-loud（静态）：preset plugins 明确引用 @fateironist/dsh-qq-bot/agent 且包导出 ./agent",
+      "result": "PASS",
+      "evidence": "refsQqbotAgent=true hasAgentExport=true"
+    },
+    {
+      "scenario": "main",
+      "id": "E35",
+      "name": "② error 级日志仅出现预期路径（localize.failed / conf.key.rejected），无意外 error",
+      "result": "PASS",
+      "evidence": "errors=2 unexpected=0"
+    },
+    {
+      "scenario": "main",
+      "id": "E33",
+      "name": "卸载 qq-bot 行后 deliver 不再动作：不产生 companion-bot.agent",
+      "result": "PASS",
+      "evidence": "disposed=true delivered=false evDelta=0"
+    },
+    {
+      "scenario": "nocreds",
+      "id": "E36",
+      "name": "appId 为空：插件挂载但收件不启动（无 bot 实例、记 qqbot.construct.failed、不崩）",
+      "result": "PASS",
+      "evidence": "fiber=2 bots=0 constructFailed=true row=2"
+    },
+    {
+      "scenario": "nocreds",
+      "id": "E37",
+      "name": "appId 为空：qq-bot 行仍 active（plugin.mounted）且进程存活",
+      "result": "PASS",
+      "evidence": "row=2"
+    },
+    {
+      "scenario": "badsecret",
+      "id": "E38",
+      "name": "appSecret 错误：bot 构造成功但 start 失败（记 qqbot.start.failed、不崩）",
+      "result": "PASS",
+      "evidence": "fiber=2 bots=1 startFailed=true"
+    },
+    {
+      "scenario": "badsecret",
+      "id": "E39",
+      "name": "appSecret 错误：中间件链已装好（4 个）但网关未连（started=false）",
+      "result": "PASS",
+      "evidence": "mw=4 started=false"
+    }
+  ]
+}

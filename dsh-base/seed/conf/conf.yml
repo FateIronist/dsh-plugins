@@ -1,0 +1,20 @@
+base:
+  datahome:
+    seed:
+      rule: create-if-not-absent
+      policy: merge
+      rules:
+        - path: 'conf/'
+          rule: replace-with-backup
+          policy: merge
+        - path: 'companion-bot/system/'
+          rule: replace-with-backup
+          policy: merge
+  log:
+    outputs:
+      - path: ''
+        level: INFO
+        outputType: file
+        file: base.jsonl
+        maxSize: 10MB
+        retentionPeriod: 7d

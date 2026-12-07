@@ -1,0 +1,7 @@
+dsh web: http://127.0.0.1:3080/?token=ly9scENofoT-MMcK35N1S7PHX1UhodHwiA3AS8MZaK8
+dsh web: opening the default browser; pass --no-open to disable
+PASS B0a cordis 树装配 settle :: fiberState=2 bootMs=1127 scenario=badpreset
+PASS B0b ws-engine 连上 fake NapCat :: ws client count>0 on :3000
+PASS E15a preset 不存在硬失败：wake.failed ERROR（agent-preset/not-found） :: wakeFailed=true notFound=true
+PASS E15b deliver 5 次重发退避后 ERROR 丢弃不补投（~95s 窗口） :: deliverFailed=true wakeAttempts=5 succeeded=0 agent=0 llmAfter=0
+PDT-SUMMARY scenario=badpreset total=4 pass=4 fail=0

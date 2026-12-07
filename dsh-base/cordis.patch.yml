@@ -1,0 +1,5 @@
+# dsh-base bundle patch: provides conf / datahome / log services.
+# config 由本包 seed/conf/conf.yml 贡献，启动时合并覆盖 $datahome/conf/conf.yml。
+- insert:
+    - id: base
+      name: '@fateironist/dsh-base'

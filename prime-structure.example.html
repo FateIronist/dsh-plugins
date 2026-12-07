@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>prime-structure 实现同步 HTML 示例</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0d1117;
+      --surface-raised: #161b22;
+      --border: #21262d;
+      --border-strong: #30363d;
+      --text: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent: #58a6ff;
+      --accent-warm: #d29922;
+      --ok: #3fb950;
+      --ok-bg: #0f3d1f;
+      --bad: #f85149;
+      --bad-bg: #3d0f0f;
+      --mono: "SF Mono", "JetBrains Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      background: var(--bg);
+    }
+
+    body {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 3rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.65;
+      color: var(--text);
+    }
+
+    .page-header {
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    .page-header h1 {
+      font-size: 1.85rem;
+      font-weight: 700;
+      margin: 0 0 0.4rem;
+      letter-spacing: -0.02em;
+    }
+
+    .page-header p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-top: 1.5rem;
+    }
+
+    h2 {
+      font-size: 1.4rem;
+      margin: 0 0 0.75rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border-strong);
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    h3 {
+      margin: 0 0 0.75rem;
+      font-size: 1.1rem;
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    h4 {
+      margin: 0 0 0.2rem;
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .signature {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 0.15rem 0.45rem;
+      display: inline-block;
+      margin-bottom: 0.5rem;
+    }
+
+    p { margin: 0.5rem 0; color: #c9d1d9; }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.6rem 0.85rem;
+      text-align: left;
+      vertical-align: top;
+      color: #c9d1d9;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    tr:hover td { background: rgba(88, 166, 255, 0.04); }
+
+    th {
+      background: var(--surface-raised);
+      font-weight: 600;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: var(--surface-raised);
+      color: var(--text);
+      padding: 0.15rem 0.4rem;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .method {
+      margin-top: 1.25rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .method:first-of-type {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
+    .mermaid {
+      background: transparent;
+      margin: 0.75rem 0 0.25rem;
+    }
+
+    .note {
+      margin-top: 2rem;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 720px) {
+      body { padding: 1.5rem 1rem 2.5rem; }
+      .card { padding: 1rem; }
+      .page-header h1 { font-size: 1.5rem; }
+      h2 { font-size: 1.2rem; }
+      h3 { font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <h1>prime-structure 实现同步示例</h1>
+    <p>文件结构 + 方法流程图：以冷却器为例展示 prime 文档模板</p>
+  </header>
+
+  <section class="card">
+    <h2>文件结构</h2>
+    <table>
+      <thead>
+        <tr><th>文件</th><th>职责</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>src/cooldown.ts</code></td><td>冷却声明——窗口时长、默认值只在这里写</td></tr>
+        <tr><td><code>src/cooldown/registry.ts</code></td><td>事件源登记册</td></tr>
+        <tr><td><code>src/cooldown/gate.ts</code></td><td>放行判定</td></tr>
+        <tr><td><code>src/cooldown/clock.ts</code></td><td>时间源</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h3>gate.ts</h3>
+
+    <section class="method">
+      <h4>allow</h4>
+      <div class="signature">allow(source: string, now: () =&gt; number): boolean</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A[读当前时间]:::default --> B{该源有没有记录？}
+    B -- 没有 --> C[放行，写下本次时间]:::endOk
+    B -- 有 --> D{距上次是否满一个窗口？}:::decision
+    D -- 是 --> E[放行，刷新记录时间]:::endOk
+    D -- 否 --> F[拒绝]:::endBad
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>sweep</h4>
+      <div class="signature">sweep(now: () =&gt; number): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A[对每个已登记源]:::default --> B{记录已过期？}:::decision
+    B -- 是 --> C[删掉]:::endOk
+    B -- 否 --> D[不动]:::default
+      </pre>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>registry.ts</h3>
+
+    <section class="method">
+      <h4>register</h4>
+      <div class="signature">register(source: string): Result</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A{该源是否已登记？}:::decision
+    A -- 是 --> B[警告后忽略]:::endBad
+    A -- 否 --> C[写入登记册]:::endOk
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>unregister</h4>
+      <div class="signature">unregister(source: string): void</div>
+      <p>把该源从登记册删掉，记录一并清掉。</p>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>clock.ts</h3>
+
+    <section class="method">
+      <h4>now</h4>
+      <div class="signature">now(): number</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A{是否测试模式？}:::decision
+    A -- 是 --> B[返回假时间]:::default
+    A -- 否 --> C[读系统时钟]:::default
+      </pre>
+    </section>
+  </section>
+
+  <div class="note">
+    流程图使用 Mermaid.js 渲染，优先走 CDN；CDN 不可达时会自动回落到同目录的 <code>mermaid.min.js</code>。
+  </div>
+
+  <script>
+    function loadLocalMermaid() {
+      var s = document.createElement('script');
+      s.src = './mermaid.min.js';
+      s.onload = initMermaid;
+      s.onerror = function () { console.error('Mermaid 本地 fallback 也加载失败'); };
+      document.head.appendChild(s);
+    }
+    function initMermaid() {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        themeVariables: {
+          primaryColor: '#161b22',
+          primaryTextColor: '#e6edf3',
+          primaryBorderColor: '#58a6ff',
+          lineColor: '#8b949e',
+          secondaryColor: '#161b22',
+          tertiaryColor: '#161b22',
+          background: '#000000',
+          mainBkg: '#161b22',
+          secondBkg: '#161b22',
+          nodeBorder: '#58a6ff',
+          nodeTextColor: '#e6edf3',
+          edgeLabelBackground: '#0d1117',
+          edgeLabelColor: '#8b949e',
+          arrowheadColor: '#8b949e',
+          fontFamily: 'inherit',
+          fontSize: '14px'
+        },
+        flowchart: {
+          useMaxWidth: true,
+          htmlLabels: true,
+          curve: 'basis',
+          padding: 16,
+          nodeSpacing: 48,
+          rankSpacing: 64
+        }
+      });
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" onload="initMermaid()" onerror="loadLocalMermaid()"></script>
+
+<!-- impeccable-live-start -->
+<script src="http://localhost:8400/live.js?token=4ab21edb-e465-4fe6-be15-e7598d9ae4be"></script>
+<!-- impeccable-live-end -->
+</body>
+</html>

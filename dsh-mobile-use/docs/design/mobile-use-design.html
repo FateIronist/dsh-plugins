@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>mobile-use 接入设计草案</title>
+<style>
+  :root {
+    --text: #1f2328;
+    --muted: #59636e;
+    --line: #d0d7de;
+    --bg: #f6f8fa;
+    --card: #ffffff;
+    --accent: #0969da;
+    --accent-soft: #ddf4ff;
+    --warn: #9a6700;
+    --warn-soft: #fff8c5;
+    --ok: #1a7f37;
+    --ok-soft: #dafbe1;
+    --code-bg: #f6f8fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--text);
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.65;
+  }
+  main {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 32px 24px 80px;
+  }
+  header.hero {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 28px 30px;
+    margin-bottom: 24px;
+  }
+  header.hero h1 { margin: 0 0 8px; font-size: 28px; }
+  header.hero .sub { color: var(--muted); font-size: 14px; }
+  .badges { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge {
+    display: inline-block; font-size: 12px; padding: 3px 10px;
+    border-radius: 999px; border: 1px solid var(--line); color: var(--muted);
+    background: var(--bg);
+  }
+  .badge.ok { color: var(--ok); border-color: #b7e4c7; background: var(--ok-soft); }
+  .badge.warn { color: var(--warn); border-color: #eac54f; background: var(--warn-soft); }
+  .badge.info { color: var(--accent); border-color: #b6e3ff; background: var(--accent-soft); }
+
+  section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 24px 28px;
+    margin-bottom: 20px;
+  }
+  h2 { font-size: 21px; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  h4 { font-size: 14px; margin: 18px 0 6px; color: var(--muted); }
+  p { margin: 8px 0; }
+  ul, ol { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 12.5px;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 1px 5px;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+  pre code { border: 0; padding: 0; background: transparent; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--bg); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 14px 0; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: #fff; }
+  .card h4 { margin-top: 0; color: var(--text); }
+  .callout {
+    border-left: 4px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 12px 16px;
+    border-radius: 0 8px 8px 0;
+    margin: 14px 0;
+  }
+  .callout.warn { border-left-color: #d4a72c; background: var(--warn-soft); }
+  .callout.ok { border-left-color: var(--ok); background: var(--ok-soft); }
+  .muted { color: var(--muted); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .topology {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px;
+    margin: 14px 0;
+    overflow-x: auto;
+  }
+  .layer { border: 1px dashed var(--line); border-radius: 8px; padding: 12px; margin: 10px 0; }
+  .layer-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; letter-spacing: .04em; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+  .box {
+    flex: 1 1 200px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #fff;
+    font-size: 13px;
+  }
+  .box strong { display: block; margin-bottom: 3px; }
+  .box small { color: var(--muted); }
+  .arrow-down { text-align: center; color: var(--muted); font-size: 18px; line-height: 1; margin: 2px 0; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); margin-left: 4px; }
+  .tag.ok { color: var(--ok); border-color: #b7e4c7; background: var(--ok-soft); }
+  .tag.warn { color: var(--warn); border-color: #eac54f; background: var(--warn-soft); }
+  .tag.todo { color: #8250df; border-color: #e2ccf7; background: #fbefff; }
+  .toc { columns: 2; column-gap: 28px; font-size: 14px; }
+  .toc a { color: var(--accent); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  @media (max-width: 720px) {
+    main { padding: 18px 12px 60px; }
+    section { padding: 18px 16px; }
+    .toc { columns: 1; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header class="hero">
+  <h1>mobile-use 接入设计草案</h1>
+  <div class="sub">云端 touchpoint Server + 本地 mobile-mcp 桥 · 供审查，不是 prime 设计节</div>
+  <div class="badges">
+    <span class="badge ok">WSS 已验证</span>
+    <span class="badge info">0.1 版本线</span>
+    <span class="badge warn">草案待审</span>
+    <span class="badge">2026-12-06</span>
+  </div>
+</header>
+
+<section>
+  <h2>0. 审查摘要</h2>
+  <div class="callout">
+    <strong>一句话：</strong>云端跑 touchpoint Server，本地跑 mobile-mcp 桥；桥先启动 MCP，再出站连 WSS，Server 只在桥鉴权连接后上线；设备作为 Endpoint，MCP 工具作为能力；MCP 帧原样透传，图片在云端落盘为绝对路径。
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h4>云端</h4>
+      <p><code>@fateironist/dsh-mobile-use</code>，0.1.x，peer <code>dsh-touchpoint &gt;=0.1.1 &lt;0.2.0</code>。监听 <code>127.0.0.1:47214</code>，路径 <code>/mobile-use/ws</code>。</p>
+    </div>
+    <div class="card">
+      <h4>本地</h4>
+      <p><code>mobile-use-bridge</code>：启动 mobile-mcp（stdio），MCP 就绪后主动连 <code>wss://example.invalid:2053/mobile-use/ws</code>；不监听公网端口。</p>
+    </div>
+    <div class="card">
+      <h4>生命周期</h4>
+      <p>构造 offline；<code>startTransport()</code> 只订阅；桥鉴权连接 → <code>online()</code>；断开 → 注销全部端点 → <code>offline()</code>。</p>
+    </div>
+    <div class="card">
+      <h4>关系</h4>
+      <p>一个 touchpoint Server 只对应一个本地桥；同一时间只允许一个 WS 客户端。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>1. 背景与现状</h2>
+  <h3>1.1 已完成的前置条件</h3>
+  <table>
+    <tr><th>项</th><th>状态</th><th>说明</th></tr>
+    <tr><td>WSS 2053</td><td><span class="tag ok">已验证</span></td><td>经 Cloudflare → nginx TLS 终结；1MB 帧往返、130s 心跳、Authorization 透传均验证通过</td></tr>
+    <tr><td>nginx 路径</td><td><span class="tag ok">已就绪</span></td><td><code>/mobile-use/ws</code> → <code>127.0.0.1:47214</code>；<code>/folotoy-passport/ws|req</code> → <code>47213</code></td></tr>
+    <tr><td>2083</td><td><span class="tag warn">已弃用</span></td><td>不再监听、不再使用；安全组规则待控制台收回</td></tr>
+    <tr><td>DSH 服务</td><td><span class="tag ok">systemd</span></td><td><code>dsh-web.service</code> enabled + active；3080 / 47213 正常</td></tr>
+    <tr><td>touchpoint 家族</td><td><span class="tag ok">0.1 线</span></td><td>SDK 0.1.1、dsh-touchpoint 0.1.1、qq-bot 0.1.3、qq-napcat 0.1.3、passport 0.1.5</td></tr>
+    <tr><td>显式生命周期</td><td><span class="tag ok">已落地</span></td><td>SDK 构造 offline；registerEndpoint 要求 online；wrapper 不再自动上线</td></tr>
+  </table>
+
+  <h3>1.2 端口的含义</h3>
+  <div class="callout warn">
+    <strong>47214 是云端 ECS 本机的插件 WS 监听端口，不是本地电脑的端口。</strong>本地桥通过 stdio 管 mobile-mcp，本身不监听端口；它只出站连 WSS。
+  </div>
+</section>
+
+<section>
+  <h2>2. 目标与非目标</h2>
+  <div class="grid">
+    <div class="card">
+      <h4>目标</h4>
+      <ul>
+        <li>Agent 通过 <code>touchpoint_call</code> 发现手机/模拟器并调用工具。</li>
+        <li>设备存在感知：出现/消失驱动 Endpoint 上下线。</li>
+        <li>MCP 透传：MCP 方法、参数、结果、通知不改语义。</li>
+        <li>图片在云端落盘为绝对路径，Agent 可用 <code>media_analyze</code> 查看。</li>
+        <li>本地桥网络中断、MCP 崩溃后可恢复。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>非目标（v1）</h4>
+      <ul>
+        <li>不做多桥负载均衡；一个 Server 只对应一个桥。</li>
+        <li>不做云端动态签发 token；使用预共享密钥。</li>
+        <li>不做路径型文件的云端↔本地通道。</li>
+        <li>不做 resources / prompts / sampling / elicitation。</li>
+        <li>不做 Windows 自启验证。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>3. 拓扑</h2>
+  <div class="topology">
+    <div class="layer">
+      <div class="layer-label">云端 DSH 主机</div>
+      <div class="row">
+        <div class="box"><strong>Agent</strong><small>companion-bot · touchpoint_call</small></div>
+        <div class="box"><strong>Touchpoint Client</strong><small>sessionId · event-center</small></div>
+        <div class="box"><strong>Touchpoint Server</strong><small>mobile-use · 设备 Endpoint</small></div>
+      </div>
+      <div class="arrow-down">⇅ event-center（现有 MessageTransport）</div>
+      <div class="row">
+        <div class="box"><strong>MCP Client</strong><small>MCP SDK Transport over WSS</small></div>
+        <div class="box"><strong>WS Server</strong><small>127.0.0.1:47214 · /mobile-use/ws</small></div>
+        <div class="box"><strong>图片本地化</strong><small>base64 → datahome 绝对路径</small></div>
+      </div>
+    </div>
+    <div class="arrow-down">↕ WSS · Cloudflare 2053 · nginx TLS 终结</div>
+    <div class="layer">
+      <div class="layer-label">本地电脑</div>
+      <div class="row">
+        <div class="box"><strong>mobile-use-bridge</strong><small>出站连接 · 单实例 · LaunchAgent</small></div>
+        <div class="box"><strong>MCP 透传</strong><small>stdio ↔ WSS · 请求 id 分流</small></div>
+        <div class="box"><strong>mobile-mcp</strong><small>stdio · mobilecli · 手机/模拟器</small></div>
+      </div>
+    </div>
+  </div>
+
+  <h3>3.1 三条连接不能混</h3>
+  <table>
+    <tr><th>连接</th><th>协议</th><th>说明</th></tr>
+    <tr><td>Agent ↔ Client ↔ Server</td><td>touchpoint MessageTransport</td><td>现有 event-center 线，不因 mobile-use 改变</td></tr>
+    <tr><td>云端 MCP Client ↔ 本地桥</td><td>MCP SDK Transport（WSS）</td><td>不是 touchpoint 的 MessageTransport；只承载 MCP JSON-RPC 与控制帧</td></tr>
+    <tr><td>本地桥 ↔ mobile-mcp</td><td>MCP stdio</td><td>本地子进程；桥负责 stdin/stdout 与请求 id 分流</td></tr>
+    <tr><td>Server ↔ Endpoint</td><td>能力回调</td><td>没有独立 transport；<code>EndpointCapacity.call</code> 内完成</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>4. 云端插件设计</h2>
+  <h3>4.1 身份与版本</h3>
+  <table>
+    <tr><th>项</th><th>值</th></tr>
+    <tr><td>包名</td><td><code>@fateironist/dsh-mobile-use</code></td></tr>
+    <tr><td>版本</td><td><code>0.1.0</code>（首版，使用 role.info 机制）</td></tr>
+    <tr><td>peer</td><td><code>@fateironist/dsh-touchpoint &gt;=0.1.1 &lt;0.2.0</code></td></tr>
+    <tr><td>Server id</td><td><code>mobile-use</code></td></tr>
+    <tr><td>挂载</td><td>companion-bot preset，位于 <code>touchpoint</code> 行之后</td></tr>
+    <tr><td>Agent 工具</td><td>不新增，只走 <code>touchpoint_call</code></td></tr>
+  </table>
+
+  <h3>4.2 生命周期</h3>
+  <table>
+    <tr><th>阶段</th><th>动作</th></tr>
+    <tr><td>插件启动</td><td>注册 conf 行；创建 touchpoint Server（offline）；<code>startTransport()</code>；启动 WS Server <code>127.0.0.1:47214</code></td></tr>
+    <tr><td>桥未连接</td><td>Server offline；Agent 的 <code>servers.list</code> 不出现 mobile-use；无 Endpoint</td></tr>
+    <tr><td>桥连接 + token/machineId 校验通过</td><td><code>server.online()</code>；建立 MCP Client；initialize / tools/list；等待 devices 快照</td></tr>
+    <tr><td>收到 devices</td><td>逐台 <code>registerEndpoint</code>；Endpoint online 通知发往 Agent</td></tr>
+    <tr><td>桥断开 / 鉴权失败 / 心跳超时</td><td>逐台 <code>unregisterEndpoint</code>；<code>server.offline()</code>；WS Server 与传输订阅保留</td></tr>
+    <tr><td>桥重连</td><td>重新鉴权 → <code>server.online()</code> → 重新 initialize/tools/list → 重新注册端点</td></tr>
+    <tr><td>插件卸载</td><td>注销全部端点；关闭 MCP Client；<code>server.dispose()</code>；关闭 WS Server</td></tr>
+  </table>
+  <div class="callout">
+    顺序是硬约束：<strong>先 online，再 registerEndpoint</strong>；断开时<strong>先 unregisterEndpoint，再 offline</strong>。Server 未 online 时 <code>registerEndpoint</code> 会被 SDK 拒绝。
+  </div>
+
+  <h3>4.3 WS Server 与鉴权</h3>
+  <ul>
+    <li>只监听 <code>127.0.0.1:47214</code>；公网入口是 nginx 2053。</li>
+    <li>只接受一个本地桥 WS 连接；第二个连接拒绝（401/409 或 1008）。</li>
+    <li>请求头：<code>Authorization: Bearer &lt;token&gt;</code>、<code>X-Machine-Id: &lt;machineId&gt;</code>。</li>
+    <li>云端配置存 <code>tokenHash</code>（推荐 SHA-256），timing-safe 比较；原始 token 只在本地桥。</li>
+    <li>心跳：10s ping；Cloudflare idle 约 100s，10s 足够。</li>
+    <li>已实测 1MB 帧可往返；配置最大帧上限，超限拒绝。</li>
+  </ul>
+
+  <h3>4.4 MCP 透传与轮询</h3>
+  <ul>
+    <li>云端 MCP Client 使用 <code>@modelcontextprotocol/client</code> 的 <code>Client</code> + 自定义 Transport：<code>send</code> 写 WSS，WSS <code>message</code> 交给 <code>onmessage</code>。</li>
+    <li>WSS 数据面原样搬 MCP JSON-RPC；云端做 initialize / tools/list / tools/call；<code>notifications/tools/list_changed</code> 原样转发。</li>
+    <li>本地桥也用同一条 MCP 会话轮询 <code>mobile_list_available_devices</code>：
+      <ul>
+        <li>云端请求 id 与本地轮询 id 分流；</li>
+        <li>桥把云端 id 映射成桥内唯一 id，mobile-mcp 回包后映射回去；</li>
+        <li>本地轮询使用保留命名空间（如 <code>poll:&lt;seq&gt;</code>），回包由桥消费。</li>
+      </ul>
+    </li>
+    <li>设备变化由桥转成 <code>devices</code> 控制帧推给云端，不冒充 MCP 回包。</li>
+    <li>MCP 协议版本、工具描述、结果格式、错误都在本地桥维护；MCP 升级不需要改云端映射。</li>
+  </ul>
+
+  <h3>4.5 Endpoint 与能力</h3>
+  <table>
+    <tr><th>touchpoint</th><th>mobile-mcp</th></tr>
+    <tr><td>Endpoint</td><td>一台设备；<code>id=device.id</code>，name/description 带 platform/type/version</td></tr>
+    <tr><td>ACTIVE capacity</td><td>设备域 MCP 工具</td></tr>
+    <tr><td>capacity 名</td><td><code>capacity.&lt;分组&gt;.&lt;动作&gt;</code>，按工具名归类</td></tr>
+    <tr><td>input</td><td>工具 <code>inputSchema</code> 去掉 <code>device</code> 字段；调用时注入端点 id</td></tr>
+    <tr><td>output</td><td><code>structuredContent</code>（有则用）或 <code>{ content: [...] }</code>；图片替换为绝对路径</td></tr>
+    <tr><td>error</td><td>MCP <code>isError</code> → touchpoint <code>failed</code>；参数/能力错误对应 <code>invalid_input</code> / <code>capacity_not_found</code></td></tr>
+  </table>
+  <p>端点能力注册 <code>capacity.perceive.role.info</code>，返回端点详情；这是 0.1 机制，mobile-use 使用 0.1.x。</p>
+
+  <h3>4.6 能力清单与排除项</h3>
+  <table>
+    <tr><th>分组</th><th>能力</th></tr>
+    <tr><td><code>capacity.screen.*</code></td><td>list_elements / take_screenshot / save_screenshot / get_size / get_foreground_app / get_orientation</td></tr>
+    <tr><td><code>capacity.gesture.*</code></td><td>click / double_tap / long_press / drag / swipe / press_button</td></tr>
+    <tr><td><code>capacity.input.*</code></td><td>type / open_url</td></tr>
+    <tr><td><code>capacity.app.*</code></td><td>list / launch / terminate / clear_data / install / uninstall</td></tr>
+    <tr><td><code>capacity.device.*</code></td><td>set_orientation / fold / set_location / clipboard / start_recording / stop_recording</td></tr>
+    <tr><td><code>capacity.diagnostic.*</code></td><td>get_logs / list_crashes / get_crash</td></tr>
+    <tr><td><code>capacity.batch.*</code></td><td>run</td></tr>
+  </table>
+  <p><strong>默认排除：</strong><code>mobile_login_to_cloud_provider</code>、<code>mobile_list_remote_devices</code>、<code>mobile_allocate_remote_device</code>、<code>mobile_release_remote_device</code>、<code>get_more_tools</code>。<code>mobile_list_available_devices</code> 不作为能力，只作为本地桥的端点发现源。</p>
+
+  <h3>4.7 图片本地化</h3>
+  <ul>
+    <li>接收 MCP <code>image</code> content block（base64），解码写入云端 datahome。</li>
+    <li>路径：<code>&lt;datahome&gt;/mobile-use/images/&lt;date&gt;/&lt;sha256&gt;.&lt;ext&gt;</code>；同目录 <code>handle.json</code> 记录设备、工具、mime、大小、来源、时间。</li>
+    <li>替换 image block 为 <code>{ "type": "image", "path": "/abs/path", "mimeType": "..." }</code>；text 块保留。</li>
+    <li>批量结果遍历整个 <code>content[]</code>；按保留期清扫；单图大小上限。</li>
+    <li>绝对路径供 Agent 的 <code>media_analyze</code> 使用；不提供 HTTP URL。</li>
+  </ul>
+
+  <h3>4.8 路径型工具</h3>
+  <div class="callout warn">
+    v1 不实现云端↔本地文件通道。以下工具默认禁用或返回明确的“待实现”错误，不静默失败：
+    <code>install_app</code>、<code>save_screenshot</code>、<code>get_device_logs</code> 的 <code>saveTo</code>、<code>start/stop_screen_recording</code>、<code>batch_commands</code> 内的路径步骤。
+    截图统一使用 <code>take_screenshot</code>，由云端本地化。
+  </div>
+</section>
+
+<section>
+  <h2>5. 本地桥设计</h2>
+  <h3>5.1 启动顺序</h3>
+  <pre><code>启动服务
+  → 读本地配置（cloudUrl、token、machineId、MCP 命令、pollIntervalMs）
+  → 拉起 mobile-mcp（stdio）
+  → 进程就绪 + tools/list 预检
+  → 连云端 WSS（Bearer token + X-Machine-Id）
+  → 等云端 MCP initialize
+  → 首次轮询 devices
+  → 周期轮询，变化推 devices</code></pre>
+  <p>MCP 起不来就不连 WSS。MCP 挂：断开 WSS，重启 MCP，就绪后重连。WSS 断：只重连 WSS，不重启 MCP。</p>
+
+  <h3>5.2 MCP 透传</h3>
+  <ul>
+    <li>桥持有唯一一条 MCP 会话；云端与本地轮询共用。</li>
+    <li>云端帧原样写 mobile-mcp stdin；stdout 原样回传。</li>
+    <li>本地轮询帧由桥生成并消费；只改 id，不改 method/params/result。</li>
+    <li>stdin 写入串行化；大帧按配置上限拒绝并报错。</li>
+    <li><code>notifications/tools/list_changed</code> 原样转发云端。</li>
+  </ul>
+
+  <h3>5.3 控制帧</h3>
+  <table>
+    <tr><th>帧</th><th>方向</th><th>内容</th></tr>
+    <tr><td><code>hello</code></td><td>本地 → 云端</td><td>machineId、桥版本、MCP serverInfo</td></tr>
+    <tr><td><code>devices</code></td><td>本地 → 云端</td><td>设备快照：id / name / platform / type / version / state</td></tr>
+    <tr><td><code>heartbeat</code></td><td>双向</td><td>10s 保活；连续 10 次丢失断开</td></tr>
+    <tr><td><code>error</code></td><td>本地 → 云端</td><td>桥内部错误，不冒充 MCP error</td></tr>
+  </table>
+  <p>WSS 上控制帧与 MCP 帧用统一外框区分，例如 <code>{ "kind": "mcp" | "control", ... }</code>，避免与 <code>jsonrpc</code> 字段混淆。</p>
+
+  <h3>5.4 断线与恢复</h3>
+  <table>
+    <tr><th>事件</th><th>云端</th><th>本地桥</th></tr>
+    <tr><td>MCP 进程退出 / stdio 关闭</td><td>注销该桥全部端点；Server offline</td><td>断开 WSS；重启 MCP；就绪后重连</td></tr>
+    <tr><td>WSS 断开</td><td>注销该桥全部端点；Server offline</td><td>保留 MCP；指数退避重连 WSS</td></tr>
+    <tr><td>设备从轮询列表消失</td><td>注销对应端点</td><td>下一次轮询继续上报快照</td></tr>
+    <tr><td>设备重新出现</td><td>重新注册端点</td><td>下一次轮询上报</td></tr>
+    <tr><td>轮询单次失败</td><td>保持现有端点</td><td>记日志；连续失败 N 次按链路异常处理（N 待定）</td></tr>
+  </table>
+
+  <h3>5.5 TLS</h3>
+  <ul>
+    <li>本地桥必须校验证书；禁止 <code>rejectUnauthorized: false</code>。</li>
+    <li>本机 Node 24 自带 CA 缺 Google Trust Services，需加载系统根证书或内置 GTS Root R4。</li>
+    <li>证书错误 = 连接失败，不降级。</li>
+  </ul>
+
+  <h3>5.6 自启</h3>
+  <ul>
+    <li>macOS 优先 LaunchAgent：<code>~/Library/LaunchAgents/&lt;label&gt;.plist</code>；<code>RunAtLoad</code>、<code>KeepAlive</code>、<code>ThrottleInterval</code>。</li>
+    <li>node、桥入口、mobile-mcp 使用绝对路径；显式 PATH；日志轮转。</li>
+    <li>iOS 模拟器需要登录用户会话；LaunchDaemon 不适用。</li>
+    <li>Windows 后续用登录计划任务；本轮不验证。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>6. 协议与消息</h2>
+  <h3>6.1 WSS 数据面</h3>
+  <pre><code>// 云端 → 桥（MCP 透传）
+{ "kind": "mcp", "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+  "params": { "name": "mobile_list_apps", "arguments": { "device": "..." } } }
+
+// 桥 → 云端（MCP 回包）
+{ "kind": "mcp", "jsonrpc": "2.0", "id": 1,
+  "result": { "content": [ { "type": "text", "text": "Found these apps..." } ] } }
+
+// 桥 → 云端（控制帧）
+{ "kind": "control", "type": "devices", "devices": [
+  { "id": "...", "name": "iPhone 15", "platform": "ios", "type": "simulator", "version": "17.0", "state": "online" }
+] }</code></pre>
+
+  <h3>6.2 touchpoint 侧</h3>
+  <p>发现：</p>
+  <pre><code>touchpoint_call(target=client, capacity_name=capacity.perceive.servers.list)
+touchpoint_call(target=server, server_id=mobile-use, capacity_name=capacity.perceive.role.info)
+touchpoint_call(target=server, server_id=mobile-use, capacity_name=capacity.perceive.endpoints.list)
+touchpoint_call(target=endpoint, server_id=mobile-use, endpoint_id=&lt;device id&gt;, capacity_name=capacity.perceive.role.info)
+touchpoint_call(target=endpoint, server_id=mobile-use, endpoint_id=&lt;device id&gt;, capacity_name=capacity.list)</code></pre>
+  <p>调用：</p>
+  <pre><code>touchpoint_call({
+  target: "endpoint",
+  server_id: "mobile-use",
+  endpoint_id: "&lt;device id&gt;",
+  capacity_name: "capacity.screen.list_elements",
+  input: { format: "text" }
+})</code></pre>
+  <p>回复是整条 Message JSON；<code>output</code> 形如 <code>{ content: [...] }</code>，图片项为 <code>{ type:"image", path:"/abs/..." }</code>。</p>
+</section>
+
+<section>
+  <h2>7. 配置</h2>
+  <h3>7.1 云端</h3>
+  <pre><code>mobileUse:
+  touchpoint:
+    clientId: companion-bot-xxxx
+    requestTimeoutMs: 30000
+  ws:
+    host: 127.0.0.1
+    port: 47214
+    path: /mobile-use/ws
+    tokenHash: "&lt;sha256&gt;"
+  mcp:
+    toolCallTimeoutMs: 60000
+  devices:
+    pollIntervalMs: 5000
+  tools:
+    exclude:
+      - mobile_login_to_cloud_provider
+      - mobile_list_remote_devices
+      - mobile_allocate_remote_device
+      - mobile_release_remote_device
+      - get_more_tools
+  images:
+    maxBytes: 10485760
+    retentionDays: 7</code></pre>
+
+  <h3>7.2 本地桥</h3>
+  <pre><code>{
+  "cloudUrl": "wss://example.invalid:2053/mobile-use/ws",
+  "token": "&lt;pre-shared token&gt;",
+  "machineId": "&lt;machine-id&gt;",
+  "mcp": {
+    "command": "node",
+    "args": ["/path/to/mobile-mcp/lib/index.js"],
+    "cwd": ""
+  },
+  "pollIntervalMs": 5000
+}</code></pre>
+  <p>token 本地存 0600 / Keychain；云端只存 hash。</p>
+</section>
+
+<section>
+  <h2>8. 部署</h2>
+  <h3>8.1 云端</h3>
+  <ol>
+    <li><code>pnpm pack</code> 出 <code>@fateironist/dsh-mobile-use-0.1.0.tgz</code>。</li>
+    <li>加入 profile dependencies，<code>dsh plugin --profile web add file:...tgz</code>。</li>
+    <li>在 <code>dsh-companion-bot/cordis.patch.yml</code> 的 preset 里，<code>touchpoint</code> 行之后加 <code>mobile-use</code> 行。</li>
+    <li>nginx 2053 的 <code>/mobile-use/ws</code> 已存在，指向 <code>127.0.0.1:47214</code>。</li>
+    <li><code>systemctl restart dsh-web.service</code>。</li>
+    <li>检查 <code>plugin.mounted</code>、<code>server.listening</code>、WS 连接。</li>
+  </ol>
+  <h3>8.2 本地</h3>
+  <ol>
+    <li>安装 <code>mobile-use-bridge</code> 与 <code>mobile-mcp</code>。</li>
+    <li>写 <code>~/.dsh-mobile-use/config.json</code>，token 0600。</li>
+    <li>安装 LaunchAgent，<code>launchctl load</code>。</li>
+    <li>日志确认 MCP 就绪 → WSS 连接 → devices 快照。</li>
+  </ol>
+</section>
+
+<section>
+  <h2>9. 安全</h2>
+  <ul>
+    <li>预共享 token：云端 hash、本地原文；轮换时两边同时更新并重连。</li>
+    <li>machineId 绑定；同一 Server 只允许一个桥连接。</li>
+    <li>默认排除云设备工具、遥测工具；破坏性工具按配置白名单决定。</li>
+    <li>本地桥只出站，不开公网端口；TLS 校验证书，不降级。</li>
+    <li>云端 WS Server 只绑 <code>127.0.0.1</code>；公网入口由 nginx/Cloudflare 负责。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>10. 测试</h2>
+  <table>
+    <tr><th>层次</th><th>内容</th></tr>
+    <tr><td>云端单测</td><td>工具→能力映射、device 剥离/注入、结果/错误映射、图片本地化、批量 content</td></tr>
+    <tr><td>桥单测</td><td>id 分流、轮询 diff、断链重连、MCP 重启、大帧</td></tr>
+    <tr><td>假 MCP server</td><td>两个假设备 + 回显工具 + tools/list_changed</td></tr>
+    <tr><td>假本地桥</td><td>无设备、设备出现/消失、调用超时</td></tr>
+    <tr><td>真实端到端</td><td>iOS 模拟器/Android：设备出现 → endpoint online → capacity.list → list_elements → 截图落盘 → 设备关闭 → offline；断 MCP/WSS → 注销 → 重连重注册</td></tr>
+  </table>
+  <p>WSS 2053 已单独验证：握手、1MB 帧、130s 心跳、Authorization 透传。</p>
+</section>
+
+<section>
+  <h2>11. 里程碑</h2>
+  <table>
+    <tr><th>阶段</th><th>内容</th></tr>
+    <tr><td>M1</td><td>云端插件骨架 + WS Server + 假本地桥；touchpoint 端点注册</td></tr>
+    <tr><td>M2</td><td>本地桥 + 假 MCP；id 分流、轮询、重连</td></tr>
+    <tr><td>M3</td><td>真实 mobile-mcp；设备列表、工具调用</td></tr>
+    <tr><td>M4</td><td>图片本地化、批量结果、路径工具标 TODO</td></tr>
+    <tr><td>M5</td><td>LaunchAgent、token、限流、多机、运维文档</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>12. 未决点</h2>
+  <ul>
+    <li><strong>token 签发：</strong>首次配对、轮换、吊销；是否绑定 machineId。</li>
+    <li><strong>多桥：</strong>endpoint id 是否带 machineId；同一设备被两台桥看到如何去重。</li>
+    <li><strong>路径型工具：</strong>v1 全禁用还是保留并返回“待实现”；文件通道是否复用 passport 二进制分帧。</li>
+    <li><strong>图片：</strong>绝对路径已定；是否需要额外 URL。</li>
+    <li><strong>轮询失败阈值：</strong>单次失败算设备错误还是链路异常；连续 N 次如何处理。</li>
+    <li><strong>WS Server 托管：</strong>随插件启动；端口固定 47214；token hash 存 conf。</li>
+    <li><strong>能力分组：</strong>未知工具回退 <code>capacity.misc.*</code> 还是拒绝。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>13. 版本与依赖</h2>
+  <p>touchpoint 家族采用同 A.B 兼容带。mobile-use 首版使用 0.1 机制（role.info），因此：</p>
+  <pre><code>@fateironist/dsh-mobile-use          0.1.0
+peer @fateironist/dsh-touchpoint     &gt;=0.1.1 &lt;0.2.0
+依赖 @modelcontextprotocol/client    ^2.2.0（MCP Client）</code></pre>
+  <p>版本规则见 <code>dsh/project/touchpoint/docs/versioning.md</code>。</p>
+</section>
+
+<section>
+  <h2>14. 审查问题</h2>
+  <ol>
+    <li>一个 Server 只对应一个桥——是否接受？多桥是否留到 v2？</li>
+    <li>token 预共享是否足够，还是需要一次配对流程？</li>
+    <li>路径型工具 v1 全部禁用，还是保留但返回“待实现”？</li>
+    <li>设备轮询间隔 5s 是否合适？是否需要按设备类型调整？</li>
+    <li>图片绝对路径是否满足 Agent 侧查看，还是必须提供 URL？</li>
+    <li>未识别工具回退 <code>capacity.misc.*</code> 是否可接受？</li>
+  </ol>
+</section>
+
+<footer class="muted" style="text-align:center; margin-top:28px; font-size:12px;">
+  mobile-use 接入设计草案 · 2026-12-06 · 供审查，确认后再落 prime 设计节
+</footer>
+
+</main>
+</body>
+</html>

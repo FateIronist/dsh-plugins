@@ -1,0 +1,11 @@
+{
+  "voiceId": null,
+  "targetModel": null,
+  "language": "ja",
+  "durationMs": 12073,
+  "description": "录屏音色 3，日语女声",
+  "referencePrompt": "温柔舒缓的女声，语速稍慢，语气低柔，尾音自然，不要刻意卖萌",
+  "referenceRate": 1.0,
+  "referencePitch": 1.0,
+  "referenceVolume": 50
+}

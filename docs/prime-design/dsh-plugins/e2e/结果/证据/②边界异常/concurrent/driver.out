@@ -1,0 +1,8 @@
+dsh web: http://127.0.0.1:3080/?token=kUnAHzPI_3iQR_YZ22flNJzFWPJYYE1XfKcs9CZvZfU
+dsh web: opening the default browser; pass --no-open to disable
+PASS B0a cordis 树装配 settle :: fiberState=2 bootMs=1160 scenario=concurrent
+PASS B0b ws-engine 连上 fake NapCat :: ws client count>0 on :3000
+PASS E17 并发唤醒：单例存活（wake.created=1、live agents=1），两条消息均投递 :: bothDelivered=true wake.created=1 liveAgents=1 wakes=2 succeeded=1 subscribeFailed=1
+PASS E17b 独占锁路径证据：二选一成立（锁回滚：subscribeFailed≥1 且 succeeded=1；或活体检出：succeeded=2） :: lockPath=true livePath=false
+PASS E17c console 零非预期 error（锁竞争信号白名单内） :: unexpectedErrors=0 whitelisted=agent.subscribe.failed/wake.failed
+PDT-SUMMARY scenario=concurrent total=5 pass=5 fail=0

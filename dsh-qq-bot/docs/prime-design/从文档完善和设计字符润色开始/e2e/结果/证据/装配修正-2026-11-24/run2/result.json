@@ -1,0 +1,202 @@
+{
+  "bootMs": 1202,
+  "installMode": "pnpm-pack-tarball-hoisted",
+  "realDirs": true,
+  "results": [
+    {
+      "id": "A0",
+      "name": "装配形态：@fateironist 六包经 pnpm tarball 安装为真实目录（非 symlink）",
+      "result": "PASS",
+      "evidence": "realDirs=true qqbotSymlink=false path=/tmp/pdt-qq-e2e/profiles/web/node_modules/@fateironist/dsh-qq-bot"
+    },
+    {
+      "id": "A1a",
+      "name": "cordis 树装配 settle",
+      "result": "PASS",
+      "evidence": "fiberState=2 bootMs=1202"
+    },
+    {
+      "id": "A1b",
+      "name": "qq-bot 根侧收件行 active + 4 中间件（whitelist/messageFilter/mentionGate/typing）",
+      "result": "PASS",
+      "evidence": "row=2 mw=4 appId=pdt-app"
+    },
+    {
+      "id": "A2a",
+      "name": "c2c 本地化 done + 文件落盘",
+      "result": "PASS",
+      "evidence": "status=done file=true"
+    },
+    {
+      "id": "A2b",
+      "name": "c2c typing 自动下发（replyTarget 指向发送者）",
+      "result": "PASS",
+      "evidence": "typing=[{\"appId\":\"pdt-app\",\"target\":{\"scope\":\"c2c\",\"targetId\":\"user-1\",\"msgId\":\"m-c2c-834282\"},\"sec\":60}]"
+    },
+    {
+      "id": "A2c",
+      "name": "c2c 投递发布 companion-bot.agent（source=qq-bot，url 改写为「本地（原url）」）",
+      "result": "PASS",
+      "evidence": "published=1 rewritten=/tmp/pdt-qq-e2e/data/fateironist-dsh/qq-bot/localize/2026-11-24/http%3A%2F%2F127.0.0.1%3A57348%2Fc2c.png（http://127.0.0.1:57348/c2c.png）"
+    },
+    {
+      "id": "A2d",
+      "name": "c2c wake→preset Agent 收到并触发 LLM 会话",
+      "result": "PASS",
+      "evidence": "agentCreated=1 llmCalls=2"
+    },
+    {
+      "id": "A3a",
+      "name": "group 投递发布（replyTarget=group/grp-1，url 改写）",
+      "result": "PASS",
+      "evidence": "published=true"
+    },
+    {
+      "id": "A3b",
+      "name": "group 不发 typing（仅 c2c）",
+      "result": "PASS",
+      "evidence": "typingDelta=0"
+    },
+    {
+      "id": "A4",
+      "name": "语音 voice_wav_url 本地化、url 原样、asr_refer_text 保留",
+      "result": "PASS",
+      "evidence": "voice_wav_url=/tmp/pdt-qq-e2e/data/fateironist-dsh/qq-bot/localize/2026-11-24/http%3A%2F%2F127.0.0.1%3A57348%2Fvoice.wav（http://127.0.0.1:57348/voice.wav） url=https://example.invalid/v.amr asr=你好"
+    },
+    {
+      "id": "A5",
+      "name": "下载失败句柄 failed、消息仍投递",
+      "result": "PASS",
+      "evidence": "status=failed delivered=true"
+    },
+    {
+      "id": "A6",
+      "name": "自消息（senderIsBot=true）被屏蔽：不投递、不建本地化目录",
+      "result": "PASS",
+      "evidence": "publishedDelta=0 dirExists=false"
+    },
+    {
+      "id": "A7",
+      "name": "提示词段 qq-bot:send(300) 注入可见于系统提示词",
+      "result": "PASS",
+      "evidence": "systemHasQqBotSection=true"
+    },
+    {
+      "id": "A8",
+      "name": "qqbot_send 工具对 agent 可见（LLM 请求 tools 清单含之）",
+      "result": "PASS",
+      "evidence": "tools=[\"ask_user_question\",\"bash\",\"create_goal\",\"edit\",\"folotoy_passport_list\",\"folotoy_passport_req\",\"get_goal\",\"glob\",\"grep\",\"job_kill\",\"job_list\",\"job_output\",\"napcat_call\",\"present\",\"publish_event\",\"qqbot_send\",\"read\",\"read_image\",\"schedule_create\",\"schedule_edit\",\"schedule_list\",\"schedule_view\",\"skill\",\"todo_write\",\"update_goal\",\"web_fetch\",\"write\"]"
+    },
+    {
+      "id": "A1c",
+      "name": "companion-bot preset 子树 + qq-bot-agent 行装配生效（行为证据：preset 建 agent + 工具可见 + 提示词段注入）",
+      "result": "PASS",
+      "evidence": "preset=2 agentCreated=1 tool=true promptOk=true"
+    },
+    {
+      "id": "A9",
+      "name": "qqbot_send 八类全走通（text/markdown/keyboard/image/voice/video/file/stream）",
+      "result": "PASS",
+      "evidence": "got=[text,markdown,keyboard,image,voice,video,file,stream]"
+    },
+    {
+      "id": "B1a",
+      "name": "whitelist.private 命中放行进链并投递",
+      "result": "PASS",
+      "evidence": "delivered=true"
+    },
+    {
+      "id": "B1b",
+      "name": "whitelist.private 未命中截断 + debug 日志",
+      "result": "PASS",
+      "evidence": "delivered=false rejectedLog=true"
+    },
+    {
+      "id": "B2a",
+      "name": "whitelist.group 命中放行进链并投递",
+      "result": "PASS",
+      "evidence": "delivered=true"
+    },
+    {
+      "id": "B2b",
+      "name": "whitelist.group 未命中截断 + debug 日志",
+      "result": "PASS",
+      "evidence": "delivered=false rejectedLog=true"
+    },
+    {
+      "id": "B3a",
+      "name": "requireMentionInGroup=true：群消息无 @bot 被门控截断",
+      "result": "PASS",
+      "evidence": "delivered=false"
+    },
+    {
+      "id": "B3b",
+      "name": "requireMentionInGroup=true：带 @bot 放行",
+      "result": "PASS",
+      "evidence": "delivered=true"
+    },
+    {
+      "id": "B4",
+      "name": "ignoreOtherMentions=true：@别人没 @bot 被跳过",
+      "result": "PASS",
+      "evidence": "delivered=false"
+    },
+    {
+      "id": "B5",
+      "name": "localize.enabled=false：不改写 url、不建目录、消息照常投递",
+      "result": "PASS",
+      "evidence": "delivered=true url=http://127.0.0.1:57348/off-1795504230415.png dir=false"
+    },
+    {
+      "id": "B6",
+      "name": "maxFileMb 超限：句柄 size-overflow、不下载、消息仍投递",
+      "result": "PASS",
+      "evidence": "status=size-overflow noFile=true delivered=true"
+    },
+    {
+      "id": "B7",
+      "name": "retentionDays 过期清理：旧日期句柄目录被清、新目录留存",
+      "result": "PASS",
+      "evidence": "done=true swept=true"
+    },
+    {
+      "id": "B8",
+      "name": "同 url 判重复用（同日）：单文件夹、二次消息指向同一本地路径",
+      "result": "PASS",
+      "evidence": "rewritten=/tmp/pdt-qq-e2e/data/fateironist-dsh/qq-bot/localize/2026-11-24/http%3A%2F%2F127.0.0.1%3A57348%2Freuse-1795504231713.png（http://127.0.0.1:57348/reuse-1795504231713.png） folders=1"
+    },
+    {
+      "id": "B9",
+      "name": "跨日期判重：旧日期文件夹搬到今天保热（旧目录消失）",
+      "result": "PASS",
+      "evidence": "todayExists=true oldGone=true"
+    },
+    {
+      "id": "A10",
+      "name": "console 零 error（错误级日志）",
+      "result": "PASS",
+      "evidence": "errors=0"
+    }
+  ],
+  "agentCreatedCount": 1,
+  "eventCount": 40,
+  "sessions": {
+    "afterBoot": {
+      "tag": "after-boot",
+      "at": 1795504223092,
+      "ok": true,
+      "count": 0,
+      "ids": []
+    },
+    "afterFirstAgent": {
+      "tag": "after-first-agent",
+      "at": 1795504224148,
+      "ok": true,
+      "count": 1,
+      "ids": [
+        "companion-bot-3aff733e-50cc-4eb3-8370-8b001056926e"
+      ]
+    },
+    "warnCount": 14
+  }
+}

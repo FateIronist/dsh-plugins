@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>datahome-prime 实现同步</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'default' });</script>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.6; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.5rem; border-bottom: 1px solid #ddd; padding-bottom: .5rem; }
+  h3 { margin-top: 2.5rem; font-size: 1.1rem; color: #333; border-left: 3px solid #4a90d9; padding-left: .6rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+  th, td { border: 1px solid #ddd; padding: .55rem .75rem; text-align: left; vertical-align: top; }
+  th { background: #f7f7f7; }
+  code { background: #f1f1f1; padding: .1rem .35rem; border-radius: 3px; font-size: .9em; }
+  pre.mermaid { background: #fafafa; padding: 1rem; border: 1px solid #eee; border-radius: 6px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>datahome-prime 实现同步</h1>
+
+<table>
+  <thead><tr><th>文件</th><th>职责</th></tr></thead>
+  <tbody>
+    <tr><td><code>src/index.ts</code></td><td>插件入口：实例化 datahome、conf、log，在 ready 时先启动 datahome，完成播种后再启动 conf 与 log。</td></tr>
+    <tr><td><code>src/data-home.ts</code></td><td>DataHome service：解析 $datahome 路径、收集注册的种子目录、按规则播种。</td></tr>
+    <tr><td><code>src/schema.ts</code></td><td>seedSchema / seedPolicySchema：校验 <code>$datahome/conf/conf.yml</code> 里的 <code>base.datahome.seed</code>。</td></tr>
+    <tr><td><code>src/log.ts</code></td><td>moduleLog：播种过程打结构化日志。</td></tr>
+  </tbody>
+</table>
+
+<h3>DataHome.register / start / stop</h3>
+<pre class="mermaid">
+flowchart TD
+    A[register(seedDir)] --> B[将 seedDir 加入 seedDirs]
+    C[start] --> D[mkdir $datahome]
+    D --> E[readSeedConfig 读取 base.datahome.seed]
+    E --> F[遍历 seedDirs]
+    F --> G[applySeedDir]
+    G --> H[log datahome.ready]
+    I[stop] --> J[无操作]
+</pre>
+
+<h3>DataHome.readSeedConfig</h3>
+<pre class="mermaid">
+flowchart TD
+    A[readSeedConfig] --> B{$datahome/conf/conf.yml 存在?}
+    B -->|否| C[返回 DEFAULT_SEED]
+    B -->|是| D[解析 yaml]
+    D -->|失败| E[warn + 返回 DEFAULT_SEED]
+    D -->|成功| F[取 base.datahome.seed]
+    F -->|undefined| C
+    F -->|存在| G[seedSchema 校验]
+    G -->|失败| E
+    G -->|成功| H[返回 SeedConfig]
+</pre>
+
+<h3>applySeedDir</h3>
+<pre class="mermaid">
+flowchart TD
+    A[applySeedDir] --> B[collectFiles 递归列出种子目录文件]
+    B --> C{files 为空?}
+    C -->|是| D[直接返回]
+    C -->|否| E[matchCounts 计算每条规则命中数]
+    E --> F[对每个 rel 文件]
+    F --> G[resolvePolicy 选最具体规则]
+    G --> H{policy}
+    H -->|overwrite| I[copyFileSync 覆盖]
+    H -->|create-if-not-absent| J[copyFileSync COPYFILE_EXCL]
+    J --> K{EEXIST?}
+    K -->|是| L[跳过]
+    K -->|否| M[debug 日志]
+    I --> M
+    J --> N{其他错误?}
+    N -->|是| O[error 日志]
+    N -->|否| P[继续下一个文件]
+</pre>
+
+<h3>collectFiles</h3>
+<pre class="mermaid">
+flowchart TD
+    A[collectFiles(root)] --> B[递归读取目录]
+    B --> C[跳过 . 开头文件/目录]
+    C --> D{entry 是目录?}
+    D -->|是| E[继续递归]
+    D -->|否| F[加入文件列表]
+    E --> B
+    F --> B
+    B -->|遍历完成| G[返回相对路径列表]
+</pre>
+
+<h3>matches</h3>
+<pre class="mermaid">
+flowchart TD
+    A[matches(rel, rule)] --> B{rule.path == '/'}
+    B -->|是| C[命中]
+    B -->|否| D{path 以 '/' 结尾?}
+    D -->|是| E[rel 前缀匹配]
+    D -->|否| F[rel == path]
+</pre>
+
+<h3>resolvePolicy</h3>
+<pre class="mermaid">
+flowchart TD
+    A[resolvePolicy(rel, seed, counts)] --> B[遍历 seed.rules]
+    B --> C{命中该文件?}
+    C -->|否| D[跳过]
+    C -->|是| E{已选 best?}
+    E -->|否| F[设为 best]
+    E -->|是| G{该 rule 命中数 &lt; best 命中数?}
+    G -->|是| F
+    G -->|否| H[保留 best]
+    I[返回 best.policy 或 seed.default]
+</pre>
+
+</body>
+</html>

@@ -1,0 +1,3 @@
+{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
+{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-d42080db-1a19-45d8-83a6-2a24e5637a9a","payload":{}}
+{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795236069,"self_id":999999,"post_type":"message","message_id":79988966,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"text","data":{"text":"PDT-E16 sessionId 配错降级"}}],"raw_message":"PDT-E16 sessionId 配错降级"}}

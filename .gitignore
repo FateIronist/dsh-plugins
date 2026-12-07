@@ -1,0 +1,59 @@
+# impeccable-live-ignore-start
+.impeccable/hook.cache.json
+.impeccable/hook.pending.json
+.impeccable/config.local.json
+.impeccable/live/server.json
+.impeccable/live/roots.json
+.impeccable/live/app-root.json
+.impeccable/live/inject-journal.json
+.impeccable/live/sessions/
+.impeccable/live/previews/
+.impeccable/live/annotations/
+.impeccable/live/artifacts/
+.impeccable/live/accept-receipts/
+.impeccable/live/locks/
+.impeccable/live/cache/
+.impeccable/live/manual-edit-apply-transaction.json
+.impeccable/live/manual-edit-events.jsonl
+.impeccable/live/manual-edit-evidence/
+.impeccable/live/pending-manual-edits.json
+.impeccable/live/deferred-svelte-component-accepts.json
+.impeccable-live.json
+.impeccable-live/
+app/.impeccable-live/
+src/.impeccable-live/
+node_modules/.impeccable-live/
+src/lib/impeccable/ImpeccableLiveRoot.svelte
+src/lib/impeccable/__runtime.js
+src/lib/impeccable/[0-9a-f]*/
+plugins/impeccable-live.client.ts
+app/plugins/impeccable-live.client.ts
+src/plugins/impeccable-live.client.ts
+# impeccable-live-ignore-end
+
+# 依赖与构建产物
+node_modules/
+lib/
+dist/
+coverage/
+test-results/
+*.tsbuildinfo
+
+# 系统与编辑器
+.DS_Store
+*.log
+
+# 环境变量与凭据（模板见 .env.example）
+.env
+.env.*
+!.env.example
+
+# ESP-IDF / 硬件构建产物
+dsh-folotoy-passport/hardware/ai-passport/build/
+dsh-folotoy-passport/hardware/ai-passport/.cache/
+dsh-folotoy-passport/hardware/ai-passport/managed_components/
+dsh-folotoy-passport/hardware/storage.img
+
+# 设备真实凭据（模板见 lfs-image/*.example）
+dsh-folotoy-passport/hardware/lfs-image/wifi.json
+dsh-folotoy-passport/hardware/lfs-image/ws.json

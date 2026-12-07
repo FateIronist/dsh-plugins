@@ -1,0 +1,23 @@
+{
+  "scenario": "badsecret",
+  "bootMs": 1140,
+  "installMode": "pnpm-pack-tarball-hoisted",
+  "results": [
+    {
+      "id": "E38",
+      "name": "appSecret 错误：bot 构造成功但 start 失败（记 qqbot.start.failed、不崩）",
+      "result": "PASS",
+      "evidence": "fiber=2 bots=1 startFailed=true"
+    },
+    {
+      "id": "E39",
+      "name": "appSecret 错误：中间件链已装好（4 个）但网关未连（started=false）",
+      "result": "PASS",
+      "evidence": "mw=4 started=false"
+    }
+  ],
+  "agentCreatedCount": 0,
+  "eventCount": 0,
+  "errorCount": 0,
+  "warnCount": 0
+}

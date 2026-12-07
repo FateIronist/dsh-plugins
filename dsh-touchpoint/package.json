@@ -1,0 +1,73 @@
+{
+  "name": "@fateironist/dsh-touchpoint",
+  "description": "Touchpoint DSH adapter: per-session client runtime, event-center transport, and server wiring for touchpoint endpoints.",
+  "version": "0.1.1",
+  "type": "module",
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./server": {
+      "types": "./lib/types/server.d.ts",
+      "default": "./lib/server.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.2.1-rc.3"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "tsdown && tsc -b tsconfig.build.json",
+    "bundle": "tsdown",
+    "watch": "tsdown --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.5",
+    "@deepseek-ai/dsh-agent": ">=0.2.1-rc.3",
+    "@deepseek-ai/dsh-tools": ">=0.2.1-rc.3",
+    "@deepseek-ai/schemastery": "^3.18.5",
+    "@fate-ironist/touchpoint": ">=0.1.1 <0.2.0",
+    "@fateironist/dsh-base": "^0.1.0",
+    "@fateironist/dsh-companion-bot": "^0.1.0",
+    "@fateironist/dsh-event-center": "^0.0.1"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "link:../../deepseek-harness/vendor/cordis",
+    "@deepseek-ai/dsh-agent": "link:../../deepseek-harness/packages/core/agent",
+    "@deepseek-ai/dsh-tools": "link:../../deepseek-harness/packages/core/tools",
+    "@deepseek-ai/schemastery": "link:../../deepseek-harness/vendor/schemastery",
+    "@fate-ironist/touchpoint": "^0.1.1",
+    "@fateironist/dsh-base": "link:../dsh-base",
+    "@fateironist/dsh-companion-bot": "link:../dsh-companion-bot",
+    "@fateironist/dsh-event-center": "link:../dsh-event-center",
+    "@types/node": "^22.0.0",
+    "tsdown": "0.22.2",
+    "typescript": "~5.7.2",
+    "vitest": "^4.1.8"
+  },
+  "files": [
+    "lib/**/*.js",
+    "lib/**/*.js.map",
+    "lib/**/*.d.ts",
+    "lib/**/*.d.ts.map",
+    "cordis.patch.yml",
+    "docs/**",
+    "README.md"
+  ],
+  "license": "Apache-2.0"
+}

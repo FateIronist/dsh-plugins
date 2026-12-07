@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>event-center-prime 实现同步</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'default' });</script>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.6; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.5rem; border-bottom: 1px solid #ddd; padding-bottom: .5rem; }
+  h3 { margin-top: 2.5rem; font-size: 1.1rem; color: #333; border-left: 3px solid #4a90d9; padding-left: .6rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+  th, td { border: 1px solid #ddd; padding: .55rem .75rem; text-align: left; vertical-align: top; }
+  th { background: #f7f7f7; }
+  code { background: #f1f1f1; padding: .1rem .35rem; border-radius: 3px; font-size: .9em; }
+  pre.mermaid { background: #fafafa; padding: 1rem; border: 1px solid #eee; border-radius: 6px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>event-center-prime 实现同步</h1>
+
+<table>
+  <thead><tr><th>文件</th><th>职责</th></tr></thead>
+  <tbody>
+    <tr><td><code>src/index.ts</code></td><td>插件入口：实例化 EventCenter，随插件生命周期挂载为 <code>ctx.eventCenter</code>。</td></tr>
+    <tr><td><code>src/event.ts</code></td><td><code>EventEnvelope</code> 事件结构与 <code>createEvent</code>：发布时补全 uuid、<code>meta.timestamp</code>、<code>meta.group</code>（缺省 <code>*</code>），resname 校验与归一（空 = 不进信封）。</td></tr>
+    <tr><td><code>src/event-center.ts</code></td><td>EventCenter service：<code>subscribe</code> / <code>publish</code> / <code>subscribers</code>、订阅 name 前缀匹配、独占锁登记与释放。</td></tr>
+  </tbody>
+</table>
+
+<h3>EventEnvelope 结构</h3>
+<table>
+  <thead><tr><th>字段</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>id</code></td><td>uuid，发布时自动生成，调用方也可显式传入。</td></tr>
+    <tr><td><code>name</code></td><td>事件全名，按 <code>.</code> 分层，如 <code>qq.chat.private</code>。</td></tr>
+    <tr><td><code>source</code></td><td>来源标识，如 <code>adapter:napcat</code>。</td></tr>
+    <tr><td><code>payload</code></td><td>JSON 数据，结构由事件 name 约定。</td></tr>
+    <tr><td><code>resname</code></td><td>回信地址（可选）——空/缺省 = 不回复（信封不带此字段）；非空 = 响应方应将结果发到此 name 的 event，必须合法 name 且不得为 <code>*</code>。分发与订阅匹配均不看此字段，纯约定。</td></tr>
+    <tr><td><code>meta</code></td><td><code>{ timestamp, group, ... }</code>，timestamp 为发布时间戳、group 为隔离作用域（缺省 <code>*</code> 全局），均缺省自动填充。</td></tr>
+  </tbody>
+</table>
+
+<h3>EventCenter.subscribe（独占锁为同步原子临界区，锁按 name + group）</h3>
+<pre class="mermaid">
+flowchart TD
+    A[subscribe name / options / callback] --> V{name 合法?<br/>非空字符串，按 . 切分每段非空}
+    V -->|否| X[抛错：invalid name]
+    V -->|是| VG{group 合法?<br/>非空字符串，缺省 *}
+    VG -->|否| XG[抛错：invalid group]
+    VG -->|是| B[遍历已有订阅列表]
+    B --> C{还有未检查的订阅 m/x?}
+    C -->|是| D{name 冲突?<br/>已有独占:新 name 落入 m 锁范围<br/>或 新独占且 m 落入新 name 锁范围}
+    D -->|是| GG{group 相交?<br/>任一方为 * 或相等}
+    GG -->|是| F[抛错：name + group 冲突]
+    GG -->|否| C
+    D -->|否| C
+    C -->|否| G[登记订阅：name / exclusive / group / callback]
+    G --> H[ctx.effect 注册卸载清理]
+    H --> I[返回 dispose]
+</pre>
+
+<h3>EventCenter.publish</h3>
+<pre class="mermaid">
+flowchart TD
+    A[publish input + options] --> B[createEvent：补 uuid / meta.timestamp / meta.group<br/>group 缺省 *，options 优先于 input.meta]
+    B --> C[按订阅匹配：name 命中 * / 相等 / . 前缀<br/>且 group 命中 订阅 * 或同值]
+    C --> D{还有未分发的匹配订阅?}
+    D -->|是| E[调用回调 callback event]
+    E --> F{回调抛错或返回 Promise?}
+    F -->|抛错| G[catch 记日志]
+    F -->|Promise| H[挂 catch 记日志，不等待]
+    F -->|正常返回| D
+    G --> D
+    H --> D
+    D -->|否| I[返回 event]
+</pre>
+
+<h3>EventCenter.subscribers</h3>
+<pre class="mermaid">
+flowchart TD
+    A[subscribers name] --> V{name 合法?<br/>非空字符串，按 . 切分每段非空}
+    V -->|否| X[抛错：invalid name]
+    V -->|是| B[遍历订阅列表]
+    B --> C{订阅 name 等于查询 name<br/>或处于其 . 前缀之下?<br/>* 视为匹配}
+    C -->|是| D[记入 names]
+    C -->|否| B
+    D --> B
+    B --> E[返回 names 与 count]
+</pre>
+
+<h3>createEvent</h3>
+<pre class="mermaid">
+flowchart TD
+    A[createEvent input + options] --> V{name 合法?<br/>非空字符串，按 . 切分每段非空}
+    V -->|否| X[抛错：invalid name]
+    V -->|是| VR{resname 合法?<br/>空/缺省 = 不回复；非空须合法 name 且不得为 *}
+    VR -->|否| XR[抛错：invalid resname]
+    VR -->|是| B{id 缺失?}
+    B -->|是| C[生成 uuid]
+    B -->|否| D[沿用给定 id]
+    C --> E[meta.timestamp 缺省填当前时间<br/>group = options.group ?? input.meta.group ?? *<br/>resname 非空才进信封]
+    D --> E
+    E --> F[返回 EventEnvelope]
+</pre>
+
+<h3>dispose（退订并释放独占锁）</h3>
+<pre class="mermaid">
+flowchart TD
+    A[dispose] --> B{已退订?}
+    B -->|是| C[直接返回]
+    B -->|否| D[从订阅列表移除]
+    D --> E[独占锁随之释放]
+</pre>
+
+</body>
+</html>

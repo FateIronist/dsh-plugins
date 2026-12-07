@@ -1,0 +1,115 @@
+# touchpoint-client-prime.md
+
+节与节之间用 `---` 分割线；每节开头用引用块行说明本节主体，不用 markdown 标题分节。
+
+---
+
+> **设计（用户专属）**
+
+> **红线规则**：本节仅且只能由用户维护，AI 不得做任何修改——包括改错别字、补条目、调措辞。AI 发现本节有误或需变更，只能向用户报告、由用户亲手修改。违反此规则，本文档失效。
+
+这部分的理念是，将自然语言作为高级编程语言，由 AI 将自然语言编译成各色编程语言，此时黑盒就能极大削弱。
+因此这里会有详细的架构设计、机制设计、运行逻辑，并随着深入不断细化。
+AI 必须完全收敛到该设计，对任何一个句子都必须遵守，哪怕它是错的也必须先向用户汇报，让用户修改该部分，然后才继续收敛。
+
+
+1. 定位
+   - companion-bot preset 内常驻一个 TouchpointClient。Agent 只与 client 交互，client 再通过 transport 与 touchpoint server 交互。
+   - client 对 Agent 的唯一侵入面是 AgentPort：只做 wake 和 deliver，不直接操作 Agent。
+   - Agent 只使用一个通用工具 touchpoint_call。
+
+2. 框架方法用什么实现
+   - TouchpointClient：每个 companion-bot preset 一个，随 preset 挂载和卸载；start、stop 和请求超时由 client-service 统一管理。
+   - TouchpointTransport：用 event-center 实现。
+     - start：client 用 eventCenter.subscribe 非独占订阅 touchpoint.client.notify；server 用 eventCenter.subscribe 独占订阅 touchpoint.server.<server_name>.request。
+     - send / 请求：target=client 由 client 本地执行；target=server / endpoint 时 client 用 eventCenter.interact 发请求，server 收到后用 eventCenter.reply 返回响应。请求与结果的信封形状按框架文档，结果由 touchpoint_call 直接返回。
+     - send / 通知：server/endpoint 用 eventCenter.publish 把 notify.* 发布到 touchpoint.client.notify；client 收到后按到达顺序串行 wake + deliver 给 Agent。
+   - AgentPort：wake 沿用 companion-bot 现有生命周期；deliver 用 eventCenter.publish 发布到 companion-bot.agent。
+   - server 注册服务：对外只提供 touchpointRegistry，它只有 registerServer(descriptor) 一个方法；注册成功返回注销 disposer，server_name 重复直接抛错。同 preset 的 server 插件通过 ctx.touchpointRegistry 注册，注册和注销跟插件生命周期绑定；client 只维护 server 注册表。
+
+3. 对 Agent 的暴露
+   - 两个暴露面：touchpoint_call 工具，以及各触点注入的系统提示词段。
+   - 工具：只有 touchpoint_call，参数 target / server_name? / endpoint_id? / capacity / input。
+   - target 取 client / server / endpoint；target=endpoint 时必须同时给 server_name 和 endpoint_id。
+   - 工具实现：每个 agent/created 注册一次 touchpoint_call，工具使用 client-service 创建并传入的同一个 client 实例；execute 按 target 组装 AgentRequest，调 client.handleAgentRequest(request)，返回的 AgentMessage 直接作为工具结果。
+   - 工具与提示词共同遵守的约定：先发现再调用（server.list → capacities.list / endpoints.list → 端点能力 → 具体能力）、不盲猜能力名、检查 source/output/error、notify.* 只被动接收、文件传 URL。
+   - 返回 source=client / server / endpoint 的信封。
+   - 提示词分两层：
+     - touchpoint-client 段：companion-bot 自己贡献（order 290，seed/companion-bot/system/touchpoint-client.md），承载上面的通用约定，并写送达靠触点能力、先确认后执行、不用 ask_user。
+     - touchpoint.<server_name> 段：每个触点插件各自贡献（order 300，seed/companion-bot/system/touchpoint/<server_name>.md），写该触点的 server_name、endpoint_id、入站 payload、回复路由、媒体/文件限制；正文改动即时生效，不改清单不重挂。
+
+4. 边界
+   - client 不解析 QQ / OneBot / 硬件业务。
+   - client 不维护 endpoint 表，不缓存 endpoint 能力。
+   - server 不唤醒 Agent，也不直接向 Agent 投递；所有投递经 client / AgentPort。
+   - 同一 server_name 同时只允许一个注册。
+   - 文件不在框架内，消息里只传 URL。
+
+---
+
+> **实现同步（AI 可维护）**
+
+本节是「设计」编译成代码的结果。写本节前先读「设计」，只同步、不扩 scope。
+
+文件结构（相对插件根）：
+
+- `src/touchpoint/agent-port.ts`——AgentPort 实现
+  - createAgentPort：返回 `{ wake, deliver }`
+  - wake：调用 `wake(ctx)`，走现有 session 生命周期
+  - deliver：`eventCenter.publish('companion-bot.agent', message, { source:'touchpoint-client' })`；不直接 followup，不调用 end
+- `src/touchpoint/client-transport.ts`——TouchpointTransport 的 client 侧 event-center 实现
+  - EventCenterClientTransport：`subscribe('touchpoint.client.notify', false)`；request 用 `interact('touchpoint.server.<server_name>.request', ...)`；校验 response id，超时/非 response 转 `ok:false` response
+  - server 侧 transport 不在本包实现，由各 touchpoint server 自备
+- `src/touchpoint/client-service.ts`——client 装配
+  - applyTouchpointClient：创建 `TouchpointClient(createAgentPort(...))`，启动 EventCenterClientTransport，`ctx.provide('touchpointRegistry', { registerServer })`，effect 里 stop；返回完整 client 供内部使用
+  - 请求超时默认 30s
+- `src/touchpoint/tool.ts`——Agent 唯一入口
+  - registerTouchpointTool：agent/created 注册 `touchpoint_call`
+  - execute：按 target 组装 AgentRequest（client / server / endpoint），调 `client.handleAgentRequest`；参数错误返回 ClientResult；输出 render JSON，上限 8000 字符；`prompt` 作为正常字段原样传给 Agent，不做特殊渲染
+- `src/subscription/index.ts`——SubscriptionDeps 接收 touchpointClient；agent/created 注册 `touchpoint_call`
+- `src/index.ts`——apply 里 `applyTouchpointClient` 拿到 client，conf ready 后传给 applySubscription
+- `src/subscription/pipes/end.ts`——不改；server/endpoint 主动推送仍走 companion-bot.agent
+- `seed/companion-bot/system/touchpoint-client.md`——通用触点提示词段（order 290）；含「结果/通知有 `prompt` 先按它处理」提醒
+- `seed/companion-bot/system/agentbase.md`——通用 Agent 行为；触点专属规则已拆到 touchpoint-client 段
+- `cordis.patch.yml`——touchpoint group 隔离 `touchpointRegistry`，preset 内 server 插件可见
+- `tests/touchpoint-client.test.ts`——覆盖 client transport、端点通知、server/endpoint/client 调用、AgentPort、注册 disposer、touchpoint_call；测试自带一份最小 server transport
+
+关键约束：
+
+- client 不订阅旧 `capacity.*`，不使用旧 presence 投递。
+- 请求结果由工具直接返回；通知走 `companion-bot.agent`。
+- client 不维护 endpoint 表；server 注册只通过 `touchpointRegistry.registerServer`。
+- 不做分页；文件传 URL。
+
+当前状态：单测 39/39、typecheck、build 通过。
+
+---
+
+> **依赖**
+
+1. 插件与机制（核心依赖，重要性优先）：
+   - @fate-ironist/dsh-touchpoint（同作者）：TouchpointClient、AgentPort、AgentMessage、AgentRequest、ServerDescriptor、TransportMessage、TRANSPORT_REQUEST / TRANSPORT_NOTIFY
+   - @fateironist/dsh-event-center（同作者）：client transport 的 subscribe / interact；AgentPort 的 publish
+   - @deepseek-ai/dsh-tools（官方）：defineTool——`touchpoint_call`
+   - @deepseek-ai/cordis（官方）：ctx.provide / ctx.effect / Context 增强
+   - @fateironist/dsh-base（同作者）：log
+   - companion-bot subscription/wake（本插件）：AgentPort.wake
+2. 文件级依赖（实现内部，次要）：`src/subscription/index.ts` 在 agent/created 注册 `touchpoint_call`；`src/index.ts` 先装配 client 并把实例传入 subscription
+3. 位置例外：无
+
+---
+
+> **配置**
+
+当前不新增 conf 字段；`requestTimeoutMs` 先取代码常量 30000，后续需要再入 conf。
+
+---
+
+> **修订记录**
+
+谁、何时、改了哪个部分、一句概括。设计部分的修改只有用户能记。
+
+1. 2026-11-29 AI：实现同步初版——AgentPort、EventCenter client/server transport、client 服务、touchpoint_call 工具；server 主动推送走 companion-bot.agent；单测 34/34、typecheck、build 通过。
+2. 2026-11-30 AI：按新设计重写 companion-bot client——TouchpointTransport 用 event-center；AgentPort wake/deliver；对外只提供 touchpointRegistry；tool 三 target；拆 touchpoint-client 提示词段；单测 39/39、typecheck、build 通过。
+3. 2026-12-01 AI：touchpoint 协议新增可选 `prompt`；不特殊渲染，作为正常字段随 AgentMessage 传递；通用触点提示词补一句「先看 prompt」；单测 39/39、typecheck、build 通过。
+

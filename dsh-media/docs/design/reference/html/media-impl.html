@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>media-prime 实现同步 · 输入三分 × 类型嗅探 × 哈希缓存</title>
+<style>
+  :root {
+    --ink: #1f2328;
+    --muted: #4d5560;
+    --line: #d8dee4;
+    --bg: #ffffff;
+    --panel: #f6f8fa;
+    --accent: #0a6fdc;
+    --host: #6f42c1;
+    --ok: #1a7f37;
+    --warn: #9a6700;
+    --err: #cf222e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    margin: 0;
+    line-height: 1.7;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 26px; border-bottom: 2px solid var(--line); padding-bottom: 12px; }
+  h2 { font-size: 19px; margin-top: 48px; border-left: 4px solid var(--accent); padding-left: 10px; }
+  h3 { font-size: 15px; margin-top: 30px; color: var(--accent); font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  p { margin: 8px 0; }
+  .meta { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  code {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+  pre {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 13px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    line-height: 1.6;
+    margin: 10px 0;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  td.mono, .mono { font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; }
+  .key-aliyun { color: var(--accent); font-weight: 600; }
+  .key-host { color: var(--host); font-weight: 600; }
+  .note { color: var(--muted); font-size: 13px; }
+  .path { color: var(--ok); font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; }
+  .sig { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13.5px;
+         background: #eef4fb; border: 1px solid #bcd4ee; border-radius: 6px; padding: 6px 12px; margin: 8px 0; }
+  .filehead { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .filehead .role { font-size:12px; color:#fff; background:var(--ok); border-radius:4px; padding:1px 8px; }
+  .filehead .role.impl { background: var(--accent); }
+  .filehead .role.hostrole { background: var(--host); }
+  .badge { display:inline-block; font-size:11px; border-radius:4px; padding:0 6px; margin-right:6px; color:#fff; }
+  .badge.iface { background: var(--ok); }
+  .badge.tool { background: var(--ink); }
+  ul { padding-left: 22px; }
+  li { margin: 4px 0; }
+  .toc { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 20px; font-size: 14px; }
+  .toc a { color: var(--accent); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  .mermaid { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 12px 0; }
+  .decision { background: #fff8e6; border: 1px solid #f0d493; border-radius: 6px; padding: 8px 14px; margin: 10px 0; font-size: 14px; }
+  footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>media-prime 实现同步 · v0.1.0 提案</h1>
+<p class="meta">对应设计节 1–3（media-prime.md · 2026-11-19 定稿）· 本文只写逻辑结构，不写错误码字符串/路径常量等运行时细节 · 细节以 prime 文档正文为准</p>
+
+<div class="decision">
+<b>与 napcat 旧实现（v0.6.6）的四条本质差异</b>：
+① 工具入参从 <code>path + type</code> 合并为单 <code>input</code> String，内部三分（本地路径 / url / base64 带 data URI 前缀）；
+② 媒体类型不再入参声明，由 <code>core/sniff.ts</code> 嗅探（扩展名 / MIME），嗅探不出报错返回 agent；
+③ 理解缓存从「媒体文件夹内 understanding.md + 指纹四元组」改为「<span class="path">media/analyze/cache/&lt;input哈希&gt;/</span> 集中缓存」，命中只按 input 哈希（换厂商/模型允许复用），句柄记录信息不参与判定；
+④ 去掉 ws-engine 下载句柄依赖——本地文件不存在即报错，下载状态不是本插件的事。
+</div>
+
+<h2>文件结构</h2>
+<div class="toc">
+<b>入口与配置</b><br>
+<a href="#f-index">src/index.ts</a> · <a href="#f-schema">src/schema.ts</a><br><br>
+<b>抽象模板与策略层（core/）</b><br>
+<a href="#f-types">src/core/types.ts</a> · <a href="#f-sniff">src/core/sniff.ts</a> · <a href="#f-registry">src/core/registry.ts</a><br><br>
+<b>解析侧（analyze/）</b><br>
+<a href="#f-atool">src/analyze/tool.ts</a> · <a href="#f-cache">src/analyze/cache.ts</a> ·
+<a href="#f-aimage">providers/aliyun-image.ts</a> · <a href="#f-aaudio">providers/aliyun-audio.ts</a> · <a href="#f-avideo">providers/aliyun-video.ts</a> ·
+<a href="#f-himage">providers/host-image.ts</a> · <a href="#f-haudio">providers/host-audio.ts</a> · <a href="#f-hvideo">providers/host-video.ts</a><br><br>
+<b>生成侧（generate/）</b><br>
+<a href="#f-gtool">src/generate/tool.ts</a> · <a href="#f-caps">src/generate/caps.ts</a> · <a href="#f-gaudio">providers/aliyun-audio.ts</a>
+</div>
+
+<!-- ======================= 入口与配置 ======================= -->
+
+<h3 id="f-index">src/index.ts <span class="role">插件入口</span></h3>
+<p>cordis 插件定义：<code>name = 'media'</code>，<code>inject = ['conf', 'log', 'datahome', 'tools']</code>（conf/log/datahome 来自 dsh-base，tools 来自 dsh-agent）。</p>
+<div class="mermaid">
+flowchart TD
+  A[apply 入口] --> B[conf.register: 注册 media 配置行 mediaSchema]
+  B --> C[await conf.whenReady]
+  C --> D[tools.register: media_analyze]
+  C --> E[tools.register: media_generate]
+  D --> F[两工具闭包持有 readConfig = readLive conf.get media]
+  E --> F
+  F --> G[读取 datahome 根路径 注入工具运行依赖]
+</div>
+<ul>
+  <li>conf 行整行 <b>volatile</b>——槽 provider、缓存开关、每日上限全部热更。</li>
+  <li>工具层的 readConfig / logger / dataHome 全在 apply 时从服务取，工具工厂纯函数可测。</li>
+</ul>
+
+<h3 id="f-schema">src/schema.ts <span class="role">配置 schema</span></h3>
+<p>schemastery 定义 <code>mediaSchema</code>（结构全例见 prime 文档「配置」节），要点：</p>
+<ul>
+  <li><code>analyze.cache</code>：enabled（开关）+ retentionDays（默认 7）。</li>
+  <li><code>analyze.image / audio / video</code> 三槽同构：provider（host|aliyun）+ aliyun 厂商段（enabled / model / baseUrl / apiKey）。</li>
+  <li><code>generate.caps</code>：image / audio / video 三个日上限数（默认 20/3/20）。</li>
+  <li><code>generate.audio</code> 槽：provider + aliyun 厂商段（合成 wss 端点 / 复刻 HTTP 端点 / apiKey / voice 音色文件夹名 / instruction 默认语气 / retentionDays）。</li>
+</ul>
+
+<!-- ======================= core ======================= -->
+
+<h3 id="f-types">src/core/types.ts <span class="role iface">抽象模板</span></h3>
+<div class="sig">MediaKind = 'image' | 'audio' | 'video'　·　AnalyzeProvider = 'aliyun' | 'host'　·　GenerateKind = 'image' | 'audio' | 'video'　·　GenerateProvider = 'aliyun'</div>
+<div class="sig">interface MediaAnalyzer { analyzeFile(path, prompt, options?) / analyzeUrl(url, prompt) / analyzeBase64(dataUri, prompt, options?) }</div>
+<ul>
+  <li>接口比旧版多 <code>analyzeBase64</code>——base64 直传是新版设计的三通道之一；options 仅 video 有意义（mode / frameIntervalMs）。</li>
+  <li>接口不收类型参数——注册表键「类型:厂商」已定死本实现处理哪一型。</li>
+  <li>MediaGenerator 与旧版同：generateImage / generateAudio / generateVideo 全可选方法，返回产物字节；音色生命周期收在实现内。</li>
+  <li>AnalyzerCellClass / GeneratorCellClass：实现类构造签名（吃厂商段配置 + 可选运行依赖）。</li>
+</ul>
+
+<h3 id="f-sniff">src/core/sniff.ts <span class="role">输入三分 + 类型嗅探</span></h3>
+<p>设计 §2 的落点。对外一个纯函数：<code>classifyInput(input) → { channel: 'local'|'url'|'base64', kind: MediaKind }</code>，嗅探不出抛可读错误（由工具层包装返回 agent）。</p>
+<div class="mermaid">
+flowchart TD
+  A[input 以 / 开头] -- 是 --> B[channel = local<br>取扩展名查 ext-kind 映射表]
+  A -- 否 --> C[以 http s :// 开头]
+  C -- 是 --> D[channel = url<br>取 pathname 扩展名查映射表<br>查询串不参与]
+  C -- 否 --> E[以 data: 开头且含 ;base64, 前缀]
+  E -- 是 --> F[channel = base64<br>取 MIME 顶级 image/audio/video 得 kind]
+  E -- 否 --> G[非法入参 报错返回 agent]
+  B --> H{扩展名在映射表}
+  D --> H
+  H -- 是 --> I[返回 channel + kind]
+  H -- 否 --> G
+</div>
+<ul>
+  <li>ext→kind 映射表集中在本文件一张表（jpg/png/gif/webp/bmp→image；mp3/wav/aac/m4a/flac/ogg/amr→audio；mp4/mov/avi/mkv/webm/flv→video）。</li>
+  <li>base64 无前缀即非法——模型端无法从裸 base64 字节流区分模态，必须由 data URI 的 MIME 声明。</li>
+  <li>「不静默猜测」：url 无扩展名（如 qpic 参数串）直接报错，由 agent 补充或换通道。</li>
+</ul>
+
+<h3 id="f-registry">src/core/registry.ts <span class="role">策略层</span></h3>
+<ul>
+  <li><code>ANALYZE_CELLS</code>：「kind:provider」六键注册表（image/audio/video × aliyun/host），值是实现类。</li>
+  <li><code>GENERATE_CELLS</code>：「kind:provider」一键（audio:aliyun）。</li>
+  <li><code>resolveAnalyzer / resolveGenerator</code>：按键取实现，键不存在抛「该类型不支持此厂商」。</li>
+  <li><code>GENERATE_METHOD</code>：kind→方法名分发表；<code>generateMethodOf</code> 取实现方法，缺该方法抛「该厂商不支持此类型生成」。</li>
+  <li>六个 aliyun/host 解析实现同形各一份、不共享 helper——换端点自由度优先（沿袭旧版拍板）。</li>
+</ul>
+
+<!-- ======================= analyze ======================= -->
+
+<h3 id="f-atool">src/analyze/tool.ts <span class="role tool">media_analyze 工具层</span></h3>
+<p class="meta">入参：input（String，必填）· prompt · mode / frameIntervalMs（仅 video）· 无 type 参数</p>
+<div class="mermaid">
+flowchart TD
+  A[execute: input] --> B[classifyInput 三分 + 嗅探 kind]
+  B -->|非法/嗅探不出| X[ok=false 原文返回 agent]
+  B --> C[channel = local]
+  B --> D[channel = url]
+  B --> E[channel = base64]
+  C --> C1{文件存在}
+  C1 -- 否 --> X
+  C1 -- 是 --> F
+  D --> F
+  E --> F[读 analyze.cache 配置]
+  F -->|enabled = false| H
+  F --> G{cache 按 input 哈希命中}
+  G -- 是 --> R1[ok=true 附 来自理解缓存 提示]
+  G -- 否 --> H[按 kind 取 conf 槽 slot]
+  H --> I{slot.provider = aliyun 且配置未配齐}
+  I -- 是 --> X2[ok=false 提示配 conf 或切 host]
+  I -- 否 --> J[resolveAnalyzer kind:provider 实例化 cell]
+  J --> K{channel}
+  K -- local --> L[cell.analyzeFile]
+  K -- url --> M[cell.analyzeUrl]
+  K -- base64 --> N[cell.analyzeBase64]
+  L --> O[成功: 写 understanding.md + handle.json 入缓存]
+  M --> O
+  N --> O
+  O --> P[顺手扫缓存目录 超 retentionDays 删除]
+  P --> R2[ok=true 返回理解文本]
+  L -.失败.-> Y[错误分类包装返回 agent]
+  M -.失败.-> Y
+  N -.失败.-> Y
+</div>
+<ul>
+  <li>命中缓存的返回文案提醒 agent「这是复用的理解缓存」——告知用户与否由 agent 决策（设计 §2）。</li>
+  <li>handle.json 记录 input 原文 / 时间 / kind / provider / model 等——<b>只记录，不参与命中判定</b>（换厂商/模型允许复用，设计拍板）。</li>
+  <li>understanding.md 无指纹行（旧版指纹四元组作废）。</li>
+  <li>aliyun 配置未配齐给可读错误并建议切 host（host 零配置恒可用）。</li>
+</ul>
+
+<h3 id="f-cache">src/analyze/cache.ts <span class="role">理解缓存</span></h3>
+<div class="mermaid">
+flowchart TD
+  A[cacheDir input] --> B[sha256 input 十六进制为文件夹名]
+  B --> C{understanding.md 存在且非空}
+  C -- 是 --> D[读出正文返回]
+  C -- 否 --> E[未命中]
+  A --> F[write: understanding.md + handle.json 原子写]
+  A --> G[sweep: 遍历缓存根目录<br>mtime 超 retentionDays 滚删<br>单目录失败跳过不阻断]
+</div>
+<ul>
+  <li>缓存目录在 datahome 下 media/analyze/cache/；input 原文可能含路径斜杠/base64 巨串，必须哈希后才能当文件夹名。</li>
+  <li>sweep 在每次解析完成后顺手执行（设计 §2「每次解析完成后都扫一遍」）。</li>
+</ul>
+
+<h3 id="f-aimage">analyze/providers/aliyun-image.ts <span class="role impl">image×aliyun</span></h3>
+<ul>
+  <li>analyzeFile：读字节 → base64 → data URI 带 MIME（扩展名映射）→ image_url part 提交。</li>
+  <li>analyzeUrl：原 url 直传 image_url。</li>
+  <li>analyzeBase64：data URI 原样进 image_url。</li>
+  <li>HTTP 400/413 附内联体积上限提醒；空 content 报错提示模型/模态不匹配。</li>
+</ul>
+
+<h3 id="f-aaudio">analyze/providers/aliyun-audio.ts <span class="role impl">audio×aliyun</span></h3>
+<ul>
+  <li>协议只认 base64：analyzeUrl 现拉字节内联（短超时）；analyzeFile 读文件内联；analyzeBase64 原样。</li>
+  <li>data URI 空前缀 + format 字段（扩展名，缺省 wav）→ input_audio part。</li>
+  <li>失败语义同 aliyun-image（上限提醒 / 空 content）。</li>
+</ul>
+
+<h3 id="f-avideo">analyze/providers/aliyun-video.ts <span class="role impl">video×aliyun</span></h3>
+<div class="mermaid">
+flowchart TD
+  A[analyzeFile + options] --> B{mode}
+  B -- file --> C[整文件 base64 内联 video_url]
+  B -- frames --> D[ffmpeg 本地抽帧<br>frameIntervalMs 缺省 1000]
+  B -- auto/缺省 --> E{base64 后体积超阈值}
+  E -- 超 --> D
+  E -- 未超 --> C
+  D --> F[组 messages: 首行脚本前言 + 中间帧图 image_url 序列 + 末行 agent prompt]
+  C --> G[整文件直传 单 prompt]
+  F --> H[提交]
+  G --> H
+</div>
+<ul>
+  <li>analyzeUrl：video_url 直传，模型服务端自行处理视频，不收抽帧参数。</li>
+  <li>analyzeBase64：data URI 进 video_url。</li>
+  <li>抽帧产物放临时目录，解析完清理；抽帧失败（无 ffmpeg 等）给可读错误。</li>
+</ul>
+
+<h3 id="f-himage">analyze/providers/host-image.ts · host-audio.ts · host-video.ts <span class="role hostrole">host×3</span></h3>
+<div class="mermaid">
+flowchart TD
+  A[analyzeFile / analyzeUrl / analyzeBase64] --> B[不发起任何调用]
+  B --> C[返回自然语言指令<br>让主模型自服务: 自行读文件 / 拉取 url / 解码 base64]
+</div>
+<ul>
+  <li>存在原因：主模型模态未知且类型众多无法适配——host 槽零配置恒可用，是 aliyun 未配齐时的兜底。</li>
+  <li>三个实现同形各一份、不共享（沿袭旧版拍板）。</li>
+</ul>
+
+<!-- ======================= generate ======================= -->
+
+<h3 id="f-gtool">src/generate/tool.ts <span class="role tool">media_generate 工具层</span></h3>
+<p class="meta">入参：kind（必填）· text（必填）· instruction · rate / volume / pitch</p>
+<div class="mermaid">
+flowchart TD
+  A[execute] --> B[读 generate.caps 与 generate.audio 槽]
+  B --> C{kind 有槽}
+  C -- 否 --> X[ok=false 当前仅 audio]
+  C -- 是 --> D[按日计数判定: caps.check kind]
+  D -- 已达上限 --> X2[ok=false 今日该类型次数达到上限]
+  D -- 未达 --> E{aliyun 槽配齐}
+  E -- 否 --> X3[ok=false 提示配 conf]
+  E -- 是 --> F[resolveGenerator + generateMethodOf 取方法]
+  F --> G[调用实现 拿产物字节]
+  G -->|抛错| Y[错误包装返回 不计数]
+  G -->|成功| H[caps.increment kind 计数+1]
+  H --> I[产物落盘: 时间戳-随机串文件夹<br>gen 文件 + handle.json 元信息]
+  I --> J[顺手清理同类型目录 超 retentionDays 滚删]
+  J --> R[ok=true 返回产物文件夹]
+</div>
+<ul>
+  <li>instruction 缺省用 conf 默认语气；rate/volume/pitch 非有限数落默认（防御 agent 乱传）。</li>
+  <li>handle.json 元信息：kind / vendor / model / voice / instruction / 主题（首行截断）/ detail（全文）/ file / fileSize / durationMs / md5 / createdAt。</li>
+  <li>产物不复用仅审计；清理策略按类型独立（目前仅按日期滚动，默认 7d）。</li>
+</ul>
+
+<h3 id="f-caps">src/generate/caps.ts <span class="role">按日计数</span></h3>
+<div class="mermaid">
+flowchart TD
+  A[check / increment: kind] --> B[读 meta.json]
+  B --> C{date 字段 = 今天}
+  C -- 否 --> D[日期重写为今天 三计数清零 写回]
+  C -- 是 --> E[用现计数]
+  D --> F{check: 计数 &lt; 上限}
+  E --> F
+  F -- check 结果 --> G[返回是否可生成]
+  A2[increment 时机 = 实现返回产物字节后] --> H[计数+1 写回 meta.json]
+</div>
+<ul>
+  <li>计数文件只记一天：{ date, image, audio, video }；读取时日期过期即重写清零再判断。</li>
+  <li>只有调用成功才 +1，失败/报错不计（设计 §3）。</li>
+  <li>上限本身 volatile 热更——每次执行现读 conf，无会话快照。</li>
+</ul>
+
+<h3 id="f-gaudio">generate/providers/aliyun-audio.ts <span class="role impl">audio×aliyun</span></h3>
+<p>音色资产目录（设计 §3 新版路径）：<span class="path">media/generate/voice/tone/&lt;音色文件夹&gt;/</span> = 源音频 + handle.json（voiceId / targetModel / language / durationMs / createdAt，apiKey 绝不进句柄）。</p>
+<div class="mermaid">
+flowchart TD
+  A[generateAudio] --> B[ensureVoiceId 七步自愈]
+  B --> B1{① conf voice 非空}
+  B1 -- 否 --> E1[报错: 提醒配置默认音色]
+  B1 -- 是 --> B2{② tone/ 下音色文件夹存在}
+  B2 -- 否 --> E2[报错: 检查音色名拼写]
+  B2 -- 是 --> B3{③ 文件夹内有源音频}
+  B3 -- 否 --> E3[报错: 放入源音频素材]
+  B3 -- 是 --> B4{④ handle.json 存在}
+  B4 -- 否 --> B5[HTTP 复刻建音色 写句柄]
+  B4 -- 是 --> B6{⑤ voiceId 非空 且 targetModel = conf model}
+  B6 -- 否 --> B5
+  B6 -- 是 --> C[ws 合成]
+  B5 --> C
+  C --> D{远端指认 voiceId 失效}
+  D -- 是 --> B5b[自动重刻一次 重试合成]
+  D -- 否 --> F[返回音频字节]
+  B5b --> C2[重试合成] --> F
+  C -.其他错误.-> G[⑦ 错误分类包装]
+</div>
+<ul>
+  <li>七步全部是实现内部行为，不交给 agent 决策（脚本无法处理的错误才抛出）。</li>
+  <li>合成走 ws 三段式（run-task / continue-task + finish-task / 收二进制帧）；复刻走 HTTP customization + 轮询至 OK。</li>
+  <li>音色文件夹名 = conf voice 值，缺省音色未配置时让 agent 提醒用户配置（设计 §3）。</li>
+  <li>预建音色型与实时上传型分路：当前仅实现预建音色（aliyun）；实时上传型是将来别家厂商的扩展位。</li>
+</ul>
+
+<footer>
+media-prime v0.1.0 · 实现同步提案（闸口1 待拍板）· 2026-11-19 · 本 HTML 由 AI 维护，逻辑结构以 prime 文档正文为准
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: 'default', flowchart: { htmlLabels: true, curve: 'linear' } });
+</script>
+</div>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>conf-prime 实现同步</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'default' });</script>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.6; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.5rem; border-bottom: 1px solid #ddd; padding-bottom: .5rem; }
+  h3 { margin-top: 2.5rem; font-size: 1.1rem; color: #333; border-left: 3px solid #4a90d9; padding-left: .6rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+  th, td { border: 1px solid #ddd; padding: .55rem .75rem; text-align: left; vertical-align: top; }
+  th { background: #f7f7f7; }
+  code { background: #f1f1f1; padding: .1rem .35rem; border-radius: 3px; font-size: .9em; }
+  pre.mermaid { background: #fafafa; padding: 1rem; border: 1px solid #eee; border-radius: 6px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>conf-prime 实现同步</h1>
+
+<table>
+  <thead><tr><th>文件</th><th>职责</th></tr></thead>
+  <tbody>
+    <tr><td><code>src/index.ts</code></td><td>插件入口：实例化 datahome、conf、log 三个 service，注册 base 行 schema，在 ready 时按 datahome → conf → log 顺序启动，dispose 时逆序停止。</td></tr>
+    <tr><td><code>src/conf.ts</code></td><td>Conf service：维护所有插件注册的 rowKey → schema → cordis 配置，启动时统一 boot 并建立 watcher。</td></tr>
+    <tr><td><code>src/conf/boot.ts</code></td><td>bootConf：负责 <code>$datahome/conf/conf.yml</code> 初始化、缺失行补全、cordis 与文件配置合并、段级 resolve。</td></tr>
+    <tr><td><code>src/conf/watch.ts</code></td><td>ConfWatch：用 Node <code>fs.watch</code> 监听 conf.yml 所在目录，100ms 去抖后全量刷新，仅对 volatile 段 writeLive 热提交。</td></tr>
+    <tr><td><code>src/conf/merge.ts</code></td><td>合并与校验工具：deepMerge、resolveBySchema、coerceBySchema、materialize、finalize、live ref 判断等。</td></tr>
+    <tr><td><code>src/conf/volatile.ts</code></td><td>活引用读写：readLive / writeLive / mockLive / isLiveRef，运行期现读现写。</td></tr>
+    <tr><td><code>src/data-home.ts</code></td><td>DataHome service：提供 <code>$datahome</code> 路径，conf 用它定位 conf.yml。</td></tr>
+    <tr><td><code>src/schema.ts</code></td><td>base 插件自身的 schema 定义（seed / log），供 Conf 注册 base 行。</td></tr>
+    <tr><td><code>src/log.ts</code></td><td>Log service 及 moduleLog：conf 内部用它打结构化日志。</td></tr>
+  </tbody>
+</table>
+
+<h3>Conf.register / whenReady / get</h3>
+<pre class="mermaid">
+flowchart TD
+    A[register(rowKey, schema, cordisConfig)] --> B[将 rowKey/schema/cordis 存入 regs]
+    C[whenReady] --> D[返回 readyPromise]
+    E[get(rowKey)] --> F{effs 中存在该 rowKey?}
+    F -->|是| G[返回已 resolve 配置]
+    F -->|否| H[抛错：请先 await conf.whenReady]
+</pre>
+
+<h3>Conf.start</h3>
+<pre class="mermaid">
+flowchart TD
+    A[Conf.start] --> B[遍历所有注册行]
+    B --> C[bootConf 生成该行有效配置]
+    C --> D[写入 effs]
+    D --> E[实例化 ConfWatch]
+    E --> F[对每个 object schema 的每个 section 注册 watcher]
+    F --> G[ConfWatch.refresh 执行一次初始同步]
+    G --> H[ConfWatch.start 启动目录监听]
+    H --> I[resolveReady 通知 whenReady]
+</pre>
+
+<h3>bootConf</h3>
+<pre class="mermaid">
+flowchart TD
+    A[bootConf] --> B[计算 cordisPlain = materialize(cordisConfig)]
+    B --> C{conf.yml 不存在?}
+    C -->|是| D[写入带生成头 + cordisPlain 的初始文件]
+    C -->|否| E[调用 fillMissingRow 补缺失键]
+    E --> F[解析 conf.yml]
+    F -->|失败| G[error 日志 + 返回 cordis 值]
+    F -->|成功| H[取本行 fileSection]
+    H -->|未配置| I[返回 cordis 值]
+    H -->|存在| J[coerceBySchema 做字符串到 number/boolean 兼容]
+    J --> K[deepMerge(cordisPlain, coerced)]
+    K --> L[对每个段调用 resolveBySchema]
+    L --> M{resolved === undefined?}
+    M -->|是| N[跳过该段，保留旧值]
+    M -->|否| O[写入 mergedRecord]
+    O --> P[对 volatile 段生成 mockLive]
+    P --> Q[finalize 合并活引用与 merged 值]
+    Q --> R[返回 eff]
+</pre>
+
+<h3>ConfWatch</h3>
+<pre class="mermaid">
+flowchart TD
+    A[register(path, schema, refOrValue)] --> B{refOrValue 是 live ref?}
+    B -->|是| C[ref 指向活引用]
+    B -->|否| D[ref 为 null，snapshot 存当前值]
+    E[start] --> F[fs.watch 监听目录]
+    F --> G[收到 conf.yml 事件]
+    G --> H[100ms 去抖]
+    H --> I[refresh]
+    I --> J[解析 conf.yml]
+    J -->|失败| K[保留全部旧值，error 日志]
+    J -->|成功| L[对每个 section 调用 applySection]
+    L --> M[取该段当前 raw 值]
+    M -->|undefined| N[删除 warned 标记]
+    M -->|存在| O[coerce + resolveBySchema]
+    O --> P{解析结果 undefined?}
+    P -->|是| Q[跳过]
+    P -->|否| R{该段是 live ref?}
+    R -->|是| S{值相对当前 live 有变化?}
+    S -->|是| T[writeLive 热提交]
+    S -->|否| U[无操作]
+    R -->|否| V{值等于 snapshot?}
+    V -->|是| W[无操作]
+    V -->|否| X[warn：非 volatile 段变更需重启]
+</pre>
+
+</body>
+</html>

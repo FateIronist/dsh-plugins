@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>qq-bot 实现同步</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0d1117;
+      --surface-raised: #161b22;
+      --border: #21262d;
+      --border-strong: #30363d;
+      --text: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent: #58a6ff;
+      --accent-warm: #d29922;
+      --ok: #3fb950;
+      --ok-bg: #0f3d1f;
+      --bad: #f85149;
+      --bad-bg: #3d0f0f;
+      --mono: "SF Mono", "JetBrains Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { background: var(--bg); }
+
+    body {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 3rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.65;
+      color: var(--text);
+    }
+
+    .page-header {
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    .page-header h1 {
+      font-size: 1.85rem;
+      font-weight: 700;
+      margin: 0 0 0.4rem;
+      letter-spacing: -0.02em;
+    }
+
+    .page-header p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-top: 1.5rem;
+    }
+
+    h2 {
+      font-size: 1.4rem;
+      margin: 0 0 0.75rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border-strong);
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    h3 {
+      margin: 0 0 0.75rem;
+      font-size: 1.1rem;
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    h4 {
+      margin: 0 0 0.2rem;
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .signature {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 0.15rem 0.45rem;
+      display: inline-block;
+      margin-bottom: 0.5rem;
+    }
+
+    p { margin: 0.5rem 0; color: #c9d1d9; }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.6rem 0.85rem;
+      text-align: left;
+      vertical-align: top;
+      color: #c9d1d9;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    tr:hover td { background: rgba(88, 166, 255, 0.04); }
+
+    th {
+      background: var(--surface-raised);
+      font-weight: 600;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: var(--surface-raised);
+      color: var(--text);
+      padding: 0.15rem 0.4rem;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .method {
+      margin-top: 1.25rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .method:first-of-type {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
+    .mermaid {
+      background: transparent;
+      margin: 0.75rem 0 0.25rem;
+    }
+
+    .note {
+      margin-top: 2rem;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 720px) {
+      body { padding: 1.5rem 1rem 2.5rem; }
+      .card { padding: 1rem; }
+      .page-header h1 { font-size: 1.5rem; }
+      h2 { font-size: 1.2rem; }
+      h3 { font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <h1>qq-bot 实现同步</h1>
+    <p>收件管线：白名单 → 自消息 → 门控 → typing → 本地化 → 投递；发件工具：qqbot_send</p>
+  </header>
+
+  <section class="card">
+    <h2>文件结构</h2>
+    <table>
+      <thead>
+        <tr><th>文件</th><th>职责</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>src/index.ts</code></td><td>根侧入口——注册 conf 行与 seed、建 QQBot、装中间件链、本地化与投递接线、卸载停 bot</td></tr>
+        <tr><td><code>src/conf.ts</code></td><td>qqBot 配置 schema——类型、默认值、volatile 口径的唯一出处</td></tr>
+        <tr><td><code>src/engine/whitelist.ts</code></td><td>自研薄 filter——白名单判定 + 中间件（最外层）</td></tr>
+        <tr><td><code>src/engine/localize.ts</code></td><td>媒体本地化——逐 url 建日期目录+句柄、判重复用、异步下载、保留期清理、url 即时改写</td></tr>
+        <tr><td><code>src/engine/deliver.ts</code></td><td>投递——await wake 后把消息发布到 companion-bot.agent</td></tr>
+        <tr><td><code>src/agent.ts</code></td><td>preset 侧入口——qqbot_send 工具 + 提示词段注入（懒建发送用 QQBot）</td></tr>
+        <tr><td><code>src/sdk-logger.ts</code></td><td>SDK Logger 与 dsh log 的适配器</td></tr>
+        <tr><td><code>seed/qq-bot/system/qq-bot.md</code></td><td>发送工具使用与 sendFile 权限降级提示词（物化到数据根，用户可改）</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h3>index.ts</h3>
+
+    <section class="method">
+      <h4>apply</h4>
+      <div class="signature">apply(ctx, config): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A[注册 conf 行 qqBot]:::default --> B[登记 seed 目录]:::default
+    B --> C{conf 行已 resolve？}:::decision
+    C -- 否 --> D[记 ERROR，不装配]:::endBad
+    C -- 是 --> E[建 QQBot]:::default
+    E --> F[装中间件链]:::default
+    F --> G[挂 message 监听：本地化 → 投递]:::default
+    G --> H[bot.start 后台跑]:::endOk
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>onMessage</h4>
+      <div class="signature">onMessage(ctx, msg): Promise&lt;void&gt;</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A[收到归一消息]:::default --> B[本地化媒体：同步建句柄改写，下载异步]:::default
+    B --> C[await wake 唤醒 agent]:::default
+    C --> D{wake 成功？}:::decision
+    D -- 是 --> E[发布 companion-bot.agent，payload = 整条消息]:::endOk
+    D -- 否 --> F[ERROR 日志，丢弃不补投]:::endBad
+      </pre>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>conf.ts</h3>
+    <p>qqBot 行：<code>appId</code> / <code>appSecret</code>（挂载期）、<code>localize</code>（volatile 整段）、<code>whitelist</code>（volatile 整段）、<code>gate</code>（volatile 整段）。默认值与 schema 只在本文件写。</p>
+  </section>
+
+  <section class="card">
+    <h3>engine/whitelist.ts</h3>
+
+    <section class="method">
+      <h4>adjudicate</h4>
+      <div class="signature">adjudicate(kind, senderId, groupOpenid, whitelist): Decision</div>
+      <p>纯函数，可单测。白名单数组为空 = 全允许；guild/dm 不在设计口径内，直接放行。</p>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A{kind？}:::decision
+    A -- c2c --> B[取 senderId 比对私聊数组]:::default
+    A -- group --> C[取 groupOpenid 比对群聊数组]:::default
+    A -- guild/dm --> OK[直接放行]:::endOk
+    B --> D{数组为空或命中？}:::decision
+    C --> D
+    D -- 是 --> OK
+    D -- 否 --> REJ[未命中：截断]:::endBad
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>whitelistMiddleware</h4>
+      <div class="signature">whitelistMiddleware(readConfig): Middleware</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A[每条消息现读 volatile 白名单]:::default --> B[adjudicate]:::default
+    B --> C{放行？}:::decision
+    C -- 否 --> D[记 debug 日志 + ctx.stop]:::endBad
+    C -- 是 --> E[next 进下一层]:::endOk
+      </pre>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>engine/localize.ts</h3>
+
+    <section class="method">
+      <h4>localizeMessage</h4>
+      <div class="signature">localizeMessage(msg, deps): Promise&lt;void&gt;</div>
+      <p>遍历顶层 attachments 与 msgElements 里的 attachments。语音优先 voice_wav_url，ASR 文本原样留在信封。</p>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A{本地化开关开？}:::decision
+    A -- 否 --> Z[原样返回]:::default
+    A -- 是 --> B[逐个附件]:::default
+    B --> C{是语音且带 voice_wav_url？}:::decision
+    C -- 是 --> D[取 voice_wav_url]:::default
+    C -- 否 --> E[取 url]:::default
+    D --> F{地址非空？}:::decision
+    E --> F
+    F -- 否 --> B
+    F -- 是 --> G[claimFolder]:::default
+    G --> H[把该字段改写为 本地路径（原 url）]:::default
+    H --> B
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>claimFolder</h4>
+      <div class="signature">claimFolder(url, now, deps): string</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A[按 url 编文件夹名]:::default --> B{其他日期目录有同名文件夹？}:::decision
+    B -- 有 --> C[搬或合并到今天目录，刷新句柄时间]:::default
+    B -- 无 --> D[今天目录建文件夹 + 句柄 downloading]:::default
+    C --> F[异步下载]:::default
+    D --> F
+    F --> G[返回本地绝对路径]:::endOk
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>downloadInto</h4>
+      <div class="signature">downloadInto(folder, url, config, deps): Promise&lt;void&gt;</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A[HEAD 取大小]:::default --> B{超单文件上限？}:::decision
+    B -- 是 --> C[句柄 size-overflow，不下载]:::endBad
+    B -- 否 --> D[GET 下载到文件夹]:::default
+    D --> E{成功？}:::decision
+    E -- 否 --> F[句柄 failed]:::endBad
+    E -- 是 --> G{落盘大小超限？}:::decision
+    G -- 是 --> H[删文件 + 句柄 size-overflow]:::endBad
+    G -- 否 --> I[句柄 done + localPath]:::endOk
+    C --> J[下载结束顺手 sweep 过期目录]:::default
+    F --> J
+    H --> J
+    I --> J
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>sweepExpired</h4>
+      <div class="signature">sweepExpired(deps): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A[遍历日期目录]:::default --> B[逐个读句柄时间戳]:::default
+    B --> C{超保留期？}:::decision
+    C -- 是 --> D[删文件夹]:::default
+    C -- 否 --> E[保留]:::default
+      </pre>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>engine/deliver.ts</h3>
+
+    <section class="method">
+      <h4>deliver</h4>
+      <div class="signature">deliver(message): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A[await wake]:::default --> B{成功？}:::decision
+    B -- 是 --> C[发布 companion-bot.agent]:::endOk
+    B -- 否 --> D[ERROR 日志，丢弃]:::endBad
+      </pre>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>agent.ts</h3>
+
+    <section class="method">
+      <h4>apply</h4>
+      <div class="signature">apply(ctx): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A[注册 qqbot_send 工具]:::default --> B[注册 systemPrompt 段]:::default
+    B --> C[每次组装现读 system/qq-bot.md]:::default
+      </pre>
+    </section>
+
+    <section class="method">
+      <h4>execute</h4>
+      <div class="signature">execute(args): Promise&lt;SendResult&gt;</div>
+      <p>发送用 QQBot 懒建（首次调用时按 conf 构造），不启动网关；工具卸载时 stop 释放 token 刷新。</p>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A{type？}:::decision
+    A -- text --> B[sendText]:::default
+    A -- markdown --> C[sendMarkdown]:::default
+    A -- keyboard --> D[sendTextWithKeyboard]:::default
+    A -- image/voice/video/file --> E[sendMedia 族]:::default
+    A -- stream --> F[openStream → update → complete]:::default
+    B --> G{成功？}:::decision
+    C --> G
+    D --> G
+    E --> G
+    F --> G
+    G -- 是 --> H[返回 messageId]:::endOk
+    G -- 否 --> I[返回 ok:false + 错误信息，透传给 Agent]:::endBad
+      </pre>
+    </section>
+  </section>
+
+  <section class="card">
+    <h3>sdk-logger.ts</h3>
+    <p>把 SDK 的 <code>info/error/warn/debug(string, meta)</code> 映射到 dsh log 的结构化字段；仅做转发，不做级别过滤。</p>
+  </section>
+
+  <div class="note">
+    流程图使用 Mermaid.js 渲染，优先走 CDN；CDN 不可达时会自动回落到同目录的 <code>mermaid.min.js</code>。
+  </div>
+
+  <script>
+    function loadLocalMermaid() {
+      var s = document.createElement('script');
+      s.src = './mermaid.min.js';
+      s.onload = initMermaid;
+      s.onerror = function () { console.error('Mermaid 本地 fallback 也加载失败'); };
+      document.head.appendChild(s);
+    }
+    function initMermaid() {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        themeVariables: {
+          primaryColor: '#161b22',
+          primaryTextColor: '#e6edf3',
+          primaryBorderColor: '#58a6ff',
+          lineColor: '#8b949e',
+          secondaryColor: '#161b22',
+          tertiaryColor: '#161b22',
+          background: '#000000',
+          mainBkg: '#161b22',
+          secondBkg: '#161b22',
+          nodeBorder: '#58a6ff',
+          nodeTextColor: '#e6edf3',
+          edgeLabelBackground: '#0d1117',
+          edgeLabelColor: '#8b949e',
+          arrowheadColor: '#8b949e',
+          fontFamily: 'inherit',
+          fontSize: '14px'
+        },
+        flowchart: {
+          useMaxWidth: true,
+          htmlLabels: true,
+          curve: 'basis',
+          padding: 16,
+          nodeSpacing: 48,
+          rankSpacing: 64
+        }
+      });
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" onload="initMermaid()" onerror="loadLocalMermaid()"></script>
+</body>
+</html>

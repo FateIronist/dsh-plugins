@@ -1,0 +1,1 @@
+{"at":1795236069151,"type":"warn","name":"companion-bot","text":"{\"event\":\"wake.sessionId.mismatch\",\"source\":{\"file\":\"src/index.ts\",\"method\":\"wakeUp\"},\"sessionId\":\"PDT-no-such-session\",\"preset\":\"companion-bot\"}"}

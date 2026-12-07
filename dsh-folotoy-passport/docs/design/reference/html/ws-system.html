@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ws-system 实现同步</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0d1117;
+      --surface-raised: #161b22;
+      --border: #21262d;
+      --border-strong: #30363d;
+      --text: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent: #58a6ff;
+      --mono: "SF Mono", "JetBrains Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { background: var(--bg); }
+    body {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 3rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", sans-serif;
+      line-height: 1.65;
+      color: var(--text);
+    }
+    .page-header {
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-strong);
+    }
+    .page-header h1 { font-size: 1.85rem; margin: 0 0 0.4rem; }
+    .page-header p { margin: 0; color: var(--text-secondary); font-size: 0.95rem; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .card h3 {
+      margin: 0 0 0.35rem;
+      font-size: 1.1rem;
+      color: var(--accent);
+      font-family: var(--mono);
+    }
+    .card .role {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      margin: 0 0 0.75rem;
+    }
+    .card h4 {
+      margin: 1rem 0 0.4rem;
+      font-size: 0.95rem;
+      font-family: var(--mono);
+      color: var(--text);
+    }
+    table.struct {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 0.5rem 0 0.25rem;
+      font-size: 0.92rem;
+    }
+    table.struct th, table.struct td {
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.7rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.struct th { background: var(--surface-raised); font-family: var(--mono); font-weight: 600; }
+    .mermaid {
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 0.5rem 0;
+    }
+    .note {
+      margin-top: 2rem;
+      padding: 0.9rem 1.1rem;
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+    }
+    code { font-family: var(--mono); font-size: 0.9em; color: var(--accent); }
+  </style>
+</head>
+<body>
+
+  <div class="page-header">
+    <h1>ws-system 实现同步</h1>
+    <p>WS 事件通道三件套（ws_bus / ws_link / ws_registry）的方法级实现结构。注册表内容以 hardware-prime.md「实现同步」节的 event：回调注册列表为准，本文档不重复。</p>
+  </div>
+
+  <section class="card">
+    <h3>线上报文结构</h3>
+    <p class="role">硬件侧简易事件，与 dsh-event-center 完全隔离（设计节行 37）：不携带 id / source / meta，仅三顶层字段。请求-回复靠 reqId 配对；硬件主动推送类（无需回复）reqId 留空。</p>
+    <table class="struct">
+      <thead><tr><th>字段</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><code>reqId</code></td><td>配对键：WS→硬件由服务器生成、结果原样带回；硬件主动推送无实义，留空</td></tr>
+        <tr><td><code>name</code></td><td>事件全名，按 <code>.</code> 分层，本硬件顶级前缀 <code>folotoy-passport</code></td></tr>
+        <tr><td><code>payload</code></td><td>JSON 业务参数；入站分发前 ws_link 把顶层 reqId 注入此对象（回调内必须项）</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h3>ws_bus.c</h3>
+    <p class="role">本地事件总线：订阅/退订/发布、name 格式校验、最精准匹配分发。不碰网络，网络在 ws_link。</p>
+
+    <h4>ws_on —— 订阅</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[入参 name + 回调 + ctx] --> B{name 合法?<br/>非空 / 无空段 / * 仅作完整名}
+    B -- 否 --> X[返回无效 handle + log]
+    B -- 是 --> C[登记注册表 返回 handle]
+    </pre>
+
+    <h4>ws_publish —— 本地发布</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[入参 name + payload] --> B[从 payload 提取 reqId<br/>作为报文顶层字段<br/>payload 其余内容原样]
+    B --> C[本地分发 见下]
+    C --> D[报文进上行队列<br/>断线也照排]
+    </pre>
+
+    <h4>入站分发 —— 最精准匹配</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[ws_link 交来 reqId + name + payload] --> B{name 合法?}
+    B -- 否 --> X[丢弃 + log]
+    B -- 是 --> Q{注册表内 name 前缀命中?}
+    Q -- 无 --> Y[log 丢弃]
+    Q -- 命中 --> R{报文带 reqId?<br/>回调参数必须项}
+    R -- 否 --> Y
+    R -- 是 --> I[reqId 注入 payload] --> D{命中个数?}
+    D -- 单个 --> F[调用该回调 name + payload 含 reqId]
+    D -- 多个 --> E[取最长前缀<br/>精确命中优先于前缀] --> F
+    F --> G[回调内 ws_publish 结果事件<br/>folotoy-passport.result.*<br/>payload 回带 reqId 原值]
+    </pre>
+  </section>
+
+  <section class="card">
+    <h3>ws_link.c</h3>
+    <p class="role">WS transport：ws.json 读写、连接状态机、rx/tx、保活、出站缓存与重连 flush、入站 fin 拼装。</p>
+
+    <h4>连接状态机</h4>
+    <pre class="mermaid">
+flowchart TD
+    S0[启动] --> C0{ws.json 存在<br/>且 url 合法?}
+    C0 -- 否 --> IDLE[停等 重启后重试]
+    C0 -- 是 --> CONN[CONNECTING<br/>握手 带 Authorization token]
+    CONN -- 失败 --> BO[BACKOFF<br/>指数退避 1-60s]
+    CONN -- 成功 --> FL{出站队列有存量?}
+    FL -- 有 --> SNAP[先推 wifi.status 快照<br/>再 flush 队列]
+    FL -- 无 --> ON
+    SNAP --> ON[ONLINE<br/>ping 每 20s]
+    ON -- 收到 pong --> P0[无 pong 计数清零]
+    ON -- 连续 2 次无 pong --> BO
+    ON -- 掉线事件 --> BO
+    BO --> CONN
+    </pre>
+
+    <h4>rx —— 收包与 fin 拼装</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[DATA 事件] --> B{fin?}
+    B -- 否 --> C[按 payload_offset 追加进拼装区]
+    C --> A
+    B -- 是 --> D{整包不超过<br/>2 倍 buffer_size 拼装上限?}
+    D -- 超 --> X[丢弃 + log 清拼装区]
+    D -- 否 --> E[JSON 解析报文 reqId + name + payload]
+    E -- 失败 --> X
+    E -- 成功 --> F[交给 ws_bus 入站分发]
+    </pre>
+
+    <h4>tx —— 发送与出站缓存</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[ws_publish 进上行队列<br/>断线也照排 满 16 条丢最旧] --> B{ONLINE?}
+    B -- 否 --> C[留队列等重连 flush]
+    B -- 是 --> D[逐条发送 reqId + name + payload 报文]
+    D --> E{发送失败?}
+    E -- 是 --> C
+    E -- 否 --> F[出队]
+    </pre>
+  </section>
+
+  <section class="card">
+    <h3>ws_registry.c</h3>
+    <p class="role">回调注册表：静态表驱动，内容照 hardware-prime.md 的 event：回调注册列表生成，两边同步维护。</p>
+
+    <h4>boot_register —— 启动注册</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[遍历静态表 每行 name + handler] --> B[逐项 ws_on 注册进总线]
+    B --> C[注册结果 log<br/>重名或非法名视为表错误]
+    </pre>
+  </section>
+
+  <div class="note">
+    流程图使用 Mermaid.js 渲染，优先走 CDN；CDN 不可达时会自动回落到同目录的 <code>mermaid.min.js</code>。
+  </div>
+
+  <script>
+    function loadLocalMermaid() {
+      var s = document.createElement('script');
+      s.src = './mermaid.min.js';
+      s.onload = initMermaid;
+      s.onerror = function () { console.error('Mermaid 本地 fallback 也加载失败'); };
+      document.head.appendChild(s);
+    }
+    function initMermaid() {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        themeVariables: {
+          primaryColor: '#161b22',
+          primaryTextColor: '#e6edf3',
+          primaryBorderColor: '#30363d',
+          lineColor: '#8b949e',
+          fontFamily: 'monospace'
+        }
+      });
+    }
+    (function () {
+      var cdn = document.createElement('script');
+      cdn.src = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';
+      cdn.onload = initMermaid;
+      cdn.onerror = loadLocalMermaid;
+      document.head.appendChild(cdn);
+    })();
+  </script>
+</body>
+</html>

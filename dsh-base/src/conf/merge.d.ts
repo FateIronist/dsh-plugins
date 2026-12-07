@@ -1,0 +1,12 @@
+import type { Volatile } from '@deepseek-ai/cordis';
+import type z from '@deepseek-ai/schemastery';
+type Schema = z<any, any>;
+export declare function isLiveRef(value: unknown): value is Volatile<unknown>;
+export declare function deepMerge<T>(base: T, over: unknown): T;
+export declare function resolveBySchema(schema: Schema, value: unknown, path: string, onError: (path: string, error: unknown) => void): unknown;
+export declare function getPath(source: unknown, path: string): unknown;
+export declare function deepEqual(a: unknown, b: unknown): boolean;
+export declare function coerceBySchema(schema: Schema | undefined, value: unknown, path: string, warn: (message: string) => void): unknown;
+export declare function materialize(value: unknown): unknown;
+export declare function finalize<T>(cordis: T, merged: unknown): T;
+export {};

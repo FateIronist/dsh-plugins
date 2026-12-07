@@ -1,0 +1,3 @@
+minimumReleaseAgeExclude:
+  - '@fate-ironist/touchpoint@0.0.1'
+  - '@fate-ironist/touchpoint@0.0.2'

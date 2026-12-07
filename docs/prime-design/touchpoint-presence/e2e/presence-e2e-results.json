@@ -1,0 +1,136 @@
+{
+  "ts": "2026-11-27T08:47:04.082Z",
+  "checks": [
+    {
+      "id": "folotoy.capacity.list",
+      "ok": true,
+      "detail": [
+        "folotoy-passport.capacity.act.wifi.list",
+        "folotoy-passport.capacity.act.wifi.add",
+        "folotoy-passport.capacity.act.wifi.remove",
+        "folotoy-passport.capacity.act.wifi.modify",
+        "folotoy-passport.capacity.act.wifi.scan",
+        "folotoy-passport.capacity.act.wifi.connect",
+        "folotoy-passport.capacity.act.wifi.status",
+        "folotoy-passport.capacity.act.battery.read",
+        "folotoy-passport.capacity.act.display.brightness.set",
+        "folotoy-passport.capacity.act.display.modal.open",
+        "folotoy-passport.capacity.act.display.modal.close",
+        "folotoy-passport.capacity.act.display.modal.status",
+        "folotoy-passport.capacity.act.display.dialog.open",
+        "folotoy-passport.capacity.act.display.dialog.next",
+        "folotoy-passport.capacity.act.display.dialog.close",
+        "folotoy-passport.capacity.act.display.dialog.status",
+        "folotoy-passport.capacity.act.anim.register",
+        "folotoy-passport.capacity.act.anim.delete",
+        "folotoy-passport.capacity.act.anim.modify",
+        "folotoy-passport.capacity.act.anim.list",
+        "folotoy-passport.capacity.act.anim.play",
+        "folotoy-passport.capacity.act.anim.playing",
+        "folotoy-passport.capacity.act.devices.list",
+        "folotoy-passport.capacity.act.presence.state",
+        "folotoy-passport.capacity.act.QR-Code.parse"
+      ]
+    },
+    {
+      "id": "folotoy.presence.state",
+      "ok": true,
+      "detail": {
+        "type": "presence",
+        "touchpoint": "folotoy-passport",
+        "mode": "multiple",
+        "endpoints": [
+          {
+            "id": "AA:BB:CC:DD:EE:FF",
+            "name": "FoloToy-0000",
+            "ip": "::ffff:203.0.113.20",
+            "state": "online",
+            "lastSeenAt": 1795769215647
+          }
+        ]
+      }
+    },
+    {
+      "id": "qq-bot.capacity.list",
+      "ok": true,
+      "detail": [
+        "qq-bot.capacity.act.chat.send",
+        "qq-bot.capacity.act.presence.state"
+      ]
+    },
+    {
+      "id": "qq-bot.presence.state",
+      "ok": true,
+      "detail": {
+        "type": "presence",
+        "touchpoint": "qq-bot",
+        "mode": "single",
+        "endpoints": [
+          {
+            "id": "qq-bot",
+            "name": "qq-bot",
+            "state": "offline"
+          }
+        ]
+      }
+    },
+    {
+      "id": "qq-napcat.capacity.list",
+      "ok": true,
+      "detail": [
+        "qq-napcat.capacity.list.msg",
+        "qq-napcat.capacity.list.group",
+        "qq-napcat.capacity.list.friend",
+        "qq-napcat.capacity.list.media",
+        "qq-napcat.capacity.list.file",
+        "qq-napcat.capacity.list.account",
+        "qq-napcat.capacity.act.presence.state"
+      ]
+    },
+    {
+      "id": "qq-napcat.presence.state",
+      "ok": true,
+      "detail": {
+        "type": "presence",
+        "touchpoint": "qq-napcat",
+        "mode": "single",
+        "endpoints": [
+          {
+            "id": "qq-napcat",
+            "name": "qq-napcat",
+            "state": "offline"
+          }
+        ]
+      }
+    },
+    {
+      "id": "folotoy.qr.parse",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "data": {
+          "type": "qrcode",
+          "version": 3,
+          "module_px": 3,
+          "sequence": "fe99fbfc151b106e89c2bb7541a5dba6412ec13d3907faaaafe019ce00b726f25f824cdc69f4d80db83e171ab20d0658620d1c08e9f4e201a192b7583dd2cde34baadc0a286a33eb4531dcfe006fb47ffbf3eb5059051aba634fadd5de86aeabac4b044017afed89a10"
+        }
+      }
+    },
+    {
+      "id": "folotoy.qr.modal.open",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "data": {
+          "reqId": "d5727269-11b4-4c2d-8f8f-937f956204db",
+          "ok": true,
+          "open": true
+        }
+      }
+    }
+  ],
+  "summary": {
+    "pass": 8,
+    "total": 8
+  }
+}

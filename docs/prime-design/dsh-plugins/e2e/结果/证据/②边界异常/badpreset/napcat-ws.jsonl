@@ -1,0 +1,3 @@
+{"at":1795233566084,"kind":"ws-connected","headers":{"sec-websocket-version":"13","sec-websocket-key":"tjJf6k3j+1DJq607FUNZIA==","connection":"Upgrade","upgrade":"websocket","sec-websocket-extensions":"permessage-deflate; client_max_window_bits","host":"127.0.0.1:3000"}}
+{"at":1795233566638,"kind":"ws-emit","event":{"time":1795233566,"self_id":999999,"post_type":"message","message_id":278996583,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"text","data":{"text":"PDT-E15 坏预设消息"}}],"raw_message":"PDT-E15 坏预设消息"}}
+{"at":1795233661955,"kind":"ws-closed"}

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sprite-system 实现同步</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0d1117;
+      --surface-raised: #161b22;
+      --border: #21262d;
+      --border-strong: #30363d;
+      --text: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent: #58a6ff;
+      --mono: "SF Mono", "JetBrains Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { background: var(--bg); }
+    body {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 3rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", sans-serif;
+      line-height: 1.65;
+      color: var(--text);
+    }
+    .page-header {
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-strong);
+    }
+    .page-header h1 { font-size: 1.85rem; margin: 0 0 0.4rem; }
+    .page-header p { margin: 0; color: var(--text-secondary); font-size: 0.95rem; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .card h3 {
+      margin: 0 0 0.35rem;
+      font-size: 1.1rem;
+      color: var(--accent);
+      font-family: var(--mono);
+    }
+    .card .role {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      margin: 0 0 0.75rem;
+    }
+    .card h4 {
+      margin: 1rem 0 0.4rem;
+      font-size: 0.95rem;
+      font-family: var(--mono);
+      color: var(--text);
+    }
+    .mermaid {
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 0.5rem 0;
+    }
+    .note {
+      margin-top: 2rem;
+      padding: 0.9rem 1.1rem;
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+    }
+    code { font-family: var(--mono); font-size: 0.9em; color: var(--accent); }
+  </style>
+</head>
+<body>
+
+  <div class="page-header">
+    <h1>sprite-system 实现同步</h1>
+    <p>Flash 管理 + 图像/角色动画系统的文件级实现结构。每个文件/方法一个小节，逻辑用 Mermaid 流程图。</p>
+  </div>
+
+  <section class="card">
+    <h3>sprite_lfs.c</h3>
+    <p class="role">Flash 管理：littlefs 挂载、/anim 目录扫描与配对清查。</p>
+
+    <h4>anim_scan —— 开机重建动画表</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[打开 /anim 目录] --> B{读到下一个条目?}
+    B -- 否 --> Z[扫描完成]
+    B -- 是 --> C{文件名后缀 .fbk?}
+    C -- 否 --> B
+    C -- 是 --> D{同名 .json 存在?}
+    D -- 否 --> E[删除孤儿 fbk] --> B
+    D -- 是 --> F[sprite_loader 读头校验]
+    F -- 不过 --> G[删除 fbk 与 json] --> B
+    F -- 过 --> H[读 json 元数据<br/>动画描述与默认标记] --> I[注册表写入条目<br/>序号自增] --> B
+    </pre>
+
+    <h4>lfs_mount —— 挂载 storage 分区</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[esp_littlefs 挂载 label=storage] --> B{挂载成功?}
+    B -- 是 --> C[返回就绪]
+    B -- 否 --> D[日志报错<br/>图像系统不可达]
+    </pre>
+  </section>
+
+  <section class="card">
+    <h3>sprite_loader.c</h3>
+    <p class="role">FBK 加载与校验、json 元数据解析。只认文件头两个字段：格式定每像素几 bit，调色板项数定几色。</p>
+
+    <h4>fbk_load —— 读头 + 自洽性校验</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[fopen 文件] --> B[读 16B 文件头]
+    B --> C{魔数 == !FBK?}
+    C -- 否 --> X[拒载]
+    C -- 是 --> D{version == 1?}
+    D -- 否 --> X
+    D -- 是 --> E{格式属于 I4/I8/RGB565?}
+    E -- 否 --> X
+    E -- 是 --> F{宽==256 且 高==256?}
+    F -- 否 --> X
+    F -- 是 --> G{调色板项数与格式自洽?<br/>I4=16 / I8 不超过256 / 565=0}
+    G -- 否 --> X
+    G -- 是 --> H{文件长度 == 头+调色板+帧数乘单帧字节?}
+    H -- 否 --> X
+    H -- 是 --> I[算帧数据偏移<br/>宽/高/帧数/格式/帧率入条目]
+    </pre>
+
+    <h4>json_read —— 元数据解析</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[fopen 同名 json] --> B[cJSON 解析]
+    B -- 失败 --> C[描述留空<br/>仍可用]
+    B -- 成功 --> D[取描述字段] --> E[覆写条目描述]
+    </pre>
+  </section>
+
+  <section class="card">
+    <h3>sprite_widget.c</h3>
+    <p class="role">LVGL 自定义控件：向 LVGL 注册的唯一东西是绘制回调（拉模式）。控件尺寸 256×256、摆放 (-8, 64)，居中触底由坐标保证，越屏部分 LVGL 裁剪。</p>
+
+    <h4>sprite_event_cb —— LV_EVENT_DRAW_MAIN</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[LVGL 渲染到本控件<br/>带脏矩形与 layer 缓冲] --> B{当前有打开的动画?}
+    B -- 否 --> Z[直接返回]
+    B -- 是 --> S[当前帧号快照到局部<br/>渲染期间换帧不影响本次]
+    S --> P[fread 调色板入局部缓冲<br/>经 Flash Cache 直读 用完即弃]
+    P --> C[逐行循环 脏矩形内每行 y]
+    C --> D[seek 帧数据 当前帧第 y 行]
+    D --> E[fread 该行索引字节<br/>1KB 瞬态缓冲 耗尽再填]
+    E --> F[sprite_expand 展开成 RGB565<br/>色号 0 露底写背景色]
+    F --> G[写入 layer 对应行]
+    G --> C
+    </pre>
+  </section>
+
+  <section class="card">
+    <h3>sprite_player.c</h3>
+    <p class="role">播放节奏：lv_timer 驱动，换帧先问帧变没变。</p>
+
+    <h4>anim_tick —— 定时器回调</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[lv_timer 到点] --> B[算下一帧序号]
+    B --> C{与当前帧相同?}
+    C -- 是 --> Z[直接返回<br/>不标脏]
+    C -- 否 --> D[帧指针步进] --> E[调 lv_obj_invalidate 标脏]
+    </pre>
+
+    <h4>anim_play —— 开播</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[按动画名查注册表] --> B{找到?}
+    B -- 否 --> X[报错返回]
+    B -- 是 --> C[停旧 timer 关旧文件]
+    C --> E[fopen 帧数据 保持句柄]
+    E --> F{帧数大于 1<br/>且 头内帧率大于 0?}
+    F -- 是 --> G[按头内帧率建 lv_timer]
+    F -- 否 --> H[不建 timer 静态图零周期]
+    G --> I[标脏 首帧上屏]
+    H --> I
+    </pre>
+  </section>
+
+  <section class="card">
+    <h3>anim_registry.c</h3>
+    <p class="role">动画注册表：固定数组常驻 RAM，序号 u16 boot 自增不复用。默认动画全局唯一，json 里的默认标记是启动时重建表的唯一依据。</p>
+
+    <h4>register —— 注册</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[入参 动画名+描述+是否默认] --> B{名合法字符集?<br/>小写/数字/下划线/中文 不超24字节}
+    B -- 否 --> X[拒]
+    B -- 是 --> C{名已存在?}
+    C -- 是 --> X
+    C -- 否 --> D{fbk 在 /anim 下且头校验过?}
+    D -- 否 --> X
+    D -- 是 --> E[序号自增 写条目]
+    E --> F[生成同名 json 含默认标记]
+    F --> G{本次注册为默认?}
+    G -- 是 --> H[其余条目默认标记全部置否<br/>并改写各自 json] --> I
+    G -- 否 --> I[完成]
+    </pre>
+
+    <h4>modify —— 修改元数据</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[入参 动画名 + 可选 新名/新描述/设为默认] --> B{名在表中?}
+    B -- 否 --> X[拒 未找到]
+    B -- 是 --> C{至少有一项要改?}
+    C -- 否 --> Y[拒 无可改]
+    C -- 是 --> D{新名合法且不撞别人?}
+    D -- 否 --> X
+    D -- 是 --> E{在播放中?}
+    E -- 是 --> F[先停播放卸载]
+    E -- 否 --> G
+    F --> G{要改名?}
+    G -- 是 --> H[磁盘 fbk 与 json 同步改名<br/>条目名与路径更新]
+    G -- 否 --> I{要改描述?}
+    H --> I
+    I -- 是 --> J[条目描述更新]
+    I -- 否 --> K{要设为默认?}
+    J --> K
+    K -- 是 --> L[其余条目默认置否<br/>改写各自 json] --> M[本条目默认置真]
+    K -- 否 --> M2
+    L --> N[写回本条 json] --> O[完成]
+    M --> N
+    M2 --> N
+    </pre>
+
+    <h4>delete —— 删除</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[按名查表] --> B{在播放中?}
+    B -- 是 --> C[先停播放 回空闲帧]
+    B -- 否 --> D
+    C --> D[条目标无效]
+    D --> E[删除 fbk 与 json 两个文件<br/>默认头衔不自动扶正]
+    </pre>
+
+    <h4>list —— 罗列</h4>
+    <pre class="mermaid">
+flowchart TD
+    A[遍历表 跳过无效槽] --> B[回调吐出 序号/动画名/动画描述/默认标记]
+    </pre>
+  </section>
+
+  <div class="note">
+    流程图使用 Mermaid.js 渲染，优先走 CDN；CDN 不可达时会自动回落到同目录的 <code>mermaid.min.js</code>。
+  </div>
+
+  <script>
+    function loadLocalMermaid() {
+      var s = document.createElement('script');
+      s.src = './mermaid.min.js';
+      s.onload = initMermaid;
+      s.onerror = function () { console.error('Mermaid 本地 fallback 也加载失败'); };
+      document.head.appendChild(s);
+    }
+    function initMermaid() {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        themeVariables: {
+          primaryColor: '#161b22',
+          primaryTextColor: '#e6edf3',
+          primaryBorderColor: '#30363d',
+          lineColor: '#8b949e',
+          fontFamily: 'monospace'
+        }
+      });
+    }
+    (function () {
+      var cdn = document.createElement('script');
+      cdn.src = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';
+      cdn.onload = initMermaid;
+      cdn.onerror = loadLocalMermaid;
+      document.head.appendChild(cdn);
+    })();
+  </script>
+</body>
+</html>

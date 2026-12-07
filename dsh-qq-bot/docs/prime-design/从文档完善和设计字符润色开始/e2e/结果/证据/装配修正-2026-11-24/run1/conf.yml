@@ -1,0 +1,39 @@
+{
+  "qqBot": {
+    "appId": "pdt-app",
+    "appSecret": "pdt-secret",
+    "localize": {
+      "enabled": true,
+      "maxFileMb": 100,
+      "retentionDays": 7
+    },
+    "whitelist": {
+      "private": [],
+      "group": []
+    },
+    "gate": {
+      "requireMentionInGroup": false,
+      "ignoreOtherMentions": false
+    }
+  },
+  "companionBot": {
+    "subscription": {
+      "preset": "companion-bot",
+      "sessionId": "",
+      "buffer": {
+        "size": 10,
+        "timeoutMs": 800
+      },
+      "model": {
+        "provider": "pdt-fake",
+        "model": "pdt-fake-model"
+      }
+    },
+    "agent-base": {
+      "permission": {
+        "approval": "never",
+        "sandbox": "danger-full-access"
+      }
+    }
+  }
+}

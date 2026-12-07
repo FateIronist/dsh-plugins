@@ -1,0 +1,4 @@
+minimumReleaseAgeExclude:
+  - '@tencent-connect/qqbot-nodejs@1.0.6'
+  - '@fate-ironist/dsh-touchpoint@0.1.0'
+  - '@fate-ironist/dsh-touchpoint@0.0.2'

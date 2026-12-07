@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>缺陷 D8 详解 —— 存活 agent 时 fiber.dispose() 挂起</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root { --ink:#1a1a2e; --mut:#666; --line:#e3e3ee; --red:#c0392b; --grn:#1e8449; --amb:#b9770e; --blu:#1a5276; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "PingFang SC", sans-serif; margin:0; background:#f7f7fb; color:var(--ink); line-height:1.75; }
+  main { max-width: 980px; margin:0 auto; padding:40px 28px 80px; }
+  h1 { font-size:26px; border-bottom:3px solid var(--ink); padding-bottom:10px; }
+  h2 { font-size:20px; margin-top:44px; padding-left:12px; border-left:5px solid var(--ink); }
+  h3 { font-size:16px; margin-top:28px; color:var(--blu); }
+  .meta { color:var(--mut); font-size:13px; margin-top:-6px; }
+  table { border-collapse:collapse; width:100%; margin:16px 0; background:#fff; font-size:14px; }
+  th,td { border:1px solid var(--line); padding:8px 12px; text-align:left; vertical-align:top; }
+  th { background:#efeff7; white-space:nowrap; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; }
+  .t-red { background:#fdecea; color:var(--red); }
+  .t-grn { background:#e9f7ef; color:var(--grn); }
+  .t-amb { background:#fef5e7; color:#8a5606; }
+  .t-blu { background:#eaf2f8; color:var(--blu); }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px 22px; margin:16px 0; }
+  .key { background:#fffbe6; border:1px solid #f0e3a0; border-radius:10px; padding:14px 20px; margin:16px 0; }
+  .bad { background:#fdecea; border:1px solid #f5b7b1; border-radius:10px; padding:14px 20px; margin:16px 0; }
+  .mermaid { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin:18px 0; overflow-x:auto; }
+  code { background:#efeff7; padding:1px 6px; border-radius:4px; font-size:13px; }
+  pre { background:#1a1a2e; color:#e8e8f0; padding:16px; border-radius:10px; overflow-x:auto; font-size:13px; }
+  pre code { background:none; color:inherit; padding:0; }
+  ol li, ul li { margin:6px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>缺陷 D8：存活 agent（哪怕空闲）时 <code>fiber.dispose()</code> 挂起</h1>
+<p class="meta">dsh-qq-napcat / dsh-companion-bot · e2e 阶段② E18 实证 · 2026-11-21 主 agent 最小复现 + 探针二分定位 · 状态：已上报上游 <a href="https://github.com/deepseek-ai/deepseek-harness/discussions/13989">deepseek-harness discussions/13989</a>（插件侧无绕过点，三次绕过实证失败）</p>
+
+<h2>一句话</h2>
+<div class="key">
+<b>root fiber dispose 在拆除「AgentRegistry 服务」与「agent-loop 插件」两个兄弟 fiber 时，二者的 teardown 互相等待，形成 Promise 级死锁</b>——与 agent 是否在跑任务无关（空闲也挂），与任何插件代码无关（无 agent 的 badpreset 场景干净退出）。活跃句柄只剩 1 个 FSWatcher，是纯等待死锁，不是资源泄漏。
+</div>
+
+<h2>症状与复现</h2>
+<table>
+<tr><th>场景</th><th>root dispose 表现</th><th>结论</th></tr>
+<tr><td>无 agent（badpreset）</td><td>干净完成</td><td><span class="tag t-grn">正常</span></td></tr>
+<tr><td>agent 存活且空闲（edge / sessionid / concurrent）</td><td>20s 有界竞速不完成</td><td><span class="tag t-red">D8 死锁</span></td></tr>
+<tr><td>最小复现（boot → 1 条消息 → 等 agent 空闲 → dispose）</td><td>5s 不完成；<code>_getActiveHandles()</code> 仅 1 个 FSWatcher</td><td><span class="tag t-red">稳定复现</span></td></tr>
+</table>
+
+<h2>涉及的三方与它们的拆除义务</h2>
+<div class="mermaid">
+sequenceDiagram
+  autonumber
+  participant ROOT as root fiber<br/>(dsh 宿主)
+  participant REG as AgentRegistry<br/>(dsh-agent 插件)
+  participant LOOP as agent-loop<br/>(llm-pi-ai 插件)
+  participant M as agent machine<br/>(每个存活 agent 一台)
+
+  Note over REG: 每个注册 agent 是 registry ctx 上的一个 effect<br/>register() = ctx.effect(generator)<br/>yield enter(agent) ← store 登记
+  Note over LOOP: 每台 machine 的 scope 收养在 loopCtx effect 里<br/>yield scope.rawDispose<br/>yield () => teardown()
+  Note over LOOP: ownership.dispose() = 插件卸载时<br/>Promise.allSettled(所有 handle.dispose())
+
+  ROOT->>REG: 卸载 fiber ①
+  ROOT->>LOOP: 卸载 fiber ②（并发/紧邻）
+  LOOP->>LOOP: ownership.dispose()<br/>abort + 等 liveAgents 全部 settle
+  LOOP->>M: handle.dispose() = teardown()<br/>cancel → 等 quiescence
+  M-->>LOOP: quiescence 需要 scope 拆除落地
+  M->>LOOP: scope.dispose() ← 正是 loopCtx 上<br/>正在被卸载的 effect 链
+  LOOP-->>M: 自等待：fiber 卸载期间<br/>re-enter 自己的 effect 拆除
+  REG->>REG: 等 agent/disposed 通告<br/>（announce 依赖 loop 侧 quiescence）
+  REG-->>ROOT: 永不完成
+  LOOP-->>ROOT: 永不完成
+  ROOT-->>ROOT: fiber.dispose() 挂起
+</div>
+
+<h3>代码级事实（harness 源码佐证）</h3>
+<table>
+<tr><th>位置</th><th>事实</th></tr>
+<tr><td><code>core/agent-loop/src/index.ts</code></td><td>machine 生成后 <code>unfollowScope = loopCtx.effect(function* () { yield created.scope.rawDispose; yield () => teardown() })</code>——<b>scope 的拆除权是 loop fiber 上的一个 effect</b></td></tr>
+<tr><td><code>core/agent-loop/src/index.ts</code> ownership.dispose()</td><td>loop 插件卸载时 <code>Promise.allSettled([...liveAgents.map(d => d()), ...])</code>——<b>等每台 handle 的 dispose 完全落地</b></td></tr>
+<tr><td><code>dsh-agent/src/index.ts</code> register()</td><td>每个 agent 是 registry ctx 的 generator effect：<code>yield this.enter(agent); await this.announce(...)</code>——store 摘除挂在该 yield 的 disposer 上</td></tr>
+<tr><td><code>dsh-agent/src/index.ts</code> disposeInitiators()</td><td>drain 闸 = <code>activeInitiatorRuns</code>；探针实测 dispose 前为 <b>0</b>——排除「有未完结 initiator」这一 simpler 假设</td></tr>
+</table>
+
+<h2>探针二分：三层逐步缩小</h2>
+<table>
+<tr><th>#</th><th>探针</th><th>结果</th><th>排除了什么 / 锁定了什么</th></tr>
+<tr><td>1</td><td>dispose 前读 <code>activeInitiatorRuns</code></td><td>= 0</td><td>排除 dsh-agent drain 闸预占</td></tr>
+<tr><td>2</td><td>root dispose 前先把 <code>agent.ctx.fiber.dispose()</code> 单独跑掉</td><td>13ms 完成；随后 root dispose 235ms 完成</td><td><b>子树拆除逻辑本身干净；死锁只在「root 统一卸载」的编排里</b></td></tr>
+<tr><td>3</td><td>活跃句柄枚举</td><td>仅 1 个 FSWatcher</td><td>排除 timer/socket 泄漏 → 纯 Promise 互等</td></tr>
+</table>
+
+<h2>插件侧三次绕过：全部实证失败</h2>
+<div class="bad">
+<b>结论先行：D8 没有任何插件侧绕过点。</b>companion-bot 是唯一能想到的位置（本预设 agent 的唯一唤醒方），三种形态都试了：
+</div>
+<table>
+<tr><th>形态</th><th>做法</th><th>结果</th><th>为什么失败</th></tr>
+<tr><td><span class="tag t-amb">绕过 ①</span></td><td>companion-bot 注册 effect，unload 时 <code>agent.ctx.fiber.dispose()</code></td><td>挂在 <code>D8DBG start</code> 之后</td><td>unload 期间 re-enter 子 fiber——子 fiber dispose 是父 fiber 的 effect，父正在等自己 → 自锁</td></tr>
+<tr><td><span class="tag t-amb">绕过 ②</span></td><td>改持 <code>AgentHandle</code>（create/resume 返回值），unload 时 <code>await handle.dispose()</code></td><td>同样挂起</td><td>handle.dispose = teardown → <code>await machine.scope.dispose()</code>——scope 拆除权在 loopCtx effect 上，正是卸载中的那条链 → 互锁依旧</td></tr>
+<tr><td><span class="tag t-amb">绕过 ③</span></td><td>fire-and-forget：<code>void handle.dispose()</code> 不 await，我方 effect 立即完成</td><td>我方 effect 瞬间完成，<b>root dispose 照旧挂</b></td><td>实锤：死锁在 registry↔loop 的 teardown 编排内部，我方触发与否都不改变互锁结构</td></tr>
+</table>
+
+<h2>边界判定</h2>
+<div class="mermaid">
+flowchart TD
+  A[fiber.dispose 挂起] --> B{有存活 agent?}
+  B -- 无 --> C[干净完成<br/>badpreset 实证]
+  B -- 有 --> D{插件代码参与?}
+  D -- 测试 --> E[我方 effect 秒完成仍挂<br/>fire-and-forget 实证]
+  E --> F[死锁 ∈ AgentRegistry ↔ agent-loop teardown]
+  F --> G[harness 层<br/>插件无绕过点]
+</div>
+
+<h2>治本方向（选项 C，单独立项）</h2>
+<ol>
+<li><b><code>ownership.dispose()</code> 不 await handle settlement</b>：loop 卸载时对 liveAgents 的 dispose 改为触发即走（cancel + 登记在飞 teardown），把「等 quiescence」交给 machine scope 自己的 effect 拆除链收尾——消除「父等子、子等父」的环。</li>
+<li><b><code>machine.scope.dispose()</code> 幂等单发</b>：teardown 内对 scope 的 dispose 若已被 loopCtx effect 收养，应直接 join 在飞 dispose 而不是发起第二次——与 AgentHandle 的 single-shot 语义对齐。</li>
+<li><b>registry 摘除与 loop quiescence 解耦</b>：<code>agent/disposed</code> 的 announce 不应阻塞在 loop 侧完全落地之后；store 摘除先行，通告异步。</li>
+</ol>
+<p class="meta">代价：改的是官方 harness 包（core/agent-loop + dsh-agent），需上游对齐；回归面覆盖所有 agent 生命周期路径。</p>
+
+<h2>当前处置</h2>
+<table>
+<tr><th>项</th><th>状态</th></tr>
+<tr><td>D8 登记</td><td><span class="tag t-blu">已知不修（harness 侧）</span>，已入 ②边界异常.md 问题清单；影响面 = 插件重挂/卸载/热更路径</td></tr>
+<tr><td>绕过代码</td><td><span class="tag t-grn">已全部回滚</span>，companion-bot 回到改名后基线（25/25、build 绿）</td></tr>
+<tr><td>e2e E18</td><td>维持有界竞速观测（dispose 挂起 = 预期内的已知缺陷证据），不算插件 FAIL</td></tr>
+</table>
+
+</main>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'neutral', sequence: { useMaxWidth: false } });</script>
+</body>
+</html>

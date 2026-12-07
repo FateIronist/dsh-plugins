@@ -1,0 +1,21 @@
+{
+  "afterBoot": {
+    "tag": "after-boot",
+    "at": 1795504979357,
+    "ok": true,
+    "count": 0,
+    "ids": []
+  },
+  "afterFirstAgent": {
+    "tag": "after-first-agent",
+    "at": 1795504980586,
+    "ok": true,
+    "count": 1,
+    "ids": [
+      "companion-bot-096c6535-d6bc-4428-baf0-6509df13e649"
+    ]
+  },
+  "warnCount": 0,
+  "warns": [],
+  "actWakeCount": 1
+}

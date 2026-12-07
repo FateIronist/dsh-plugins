@@ -1,0 +1,10 @@
+{"at":1795235851575,"kind":"media-get","method":"HEAD","url":"/PDT-media/pic-overflow.png"}
+{"at":1795235852285,"kind":"api","action":"get_file","body":{"file_id":"PDT-fail-1"}}
+{"at":1795235853506,"kind":"media-get","method":"HEAD","url":"/PDT-media/pic-sweep.png"}
+{"at":1795235853512,"kind":"media-get","method":"GET","url":"/PDT-media/pic-sweep.png"}
+{"at":1795235880330,"kind":"api-hang","action":"send_private_msg","body":{"user_id":"10086","message":[{"type":"text","text":"PDT 回复x1"}]}}
+{"at":1795235888785,"kind":"api-hang","action":"send_private_msg","body":{"user_id":"10086","message":[{"type":"text","text":"PDT 回复x1"}]}}
+{"at":1795235896810,"kind":"api-hang","action":"send_private_msg","body":{"user_id":"10086","message":[{"type":"text","text":"PDT 回复x2"}]}}
+{"at":1795235904829,"kind":"api-hang","action":"send_private_msg","body":{"user_id":"10086","message":[{"type":"text","text":"PDT 回复x3"}]}}
+{"at":1795235916312,"kind":"api","action":"set_input_status","body":{"event_type":1,"user_id":"10086"}}
+{"at":1795235916312,"kind":"api","action":"send_private_msg","body":{"user_id":"10086","message":[{"type":"text","text":"PDT 回复x1"}]}}

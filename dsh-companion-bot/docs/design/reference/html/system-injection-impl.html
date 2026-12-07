@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>system-injection-prime 实现同步 · 提示词段注册</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0d1117;
+      --surface-raised: #161b22;
+      --border: #21262d;
+      --border-strong: #30363d;
+      --text: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent: #58a6ff;
+      --accent-warm: #d29922;
+      --ok: #3fb950;
+      --ok-bg: #0f3d1f;
+      --bad: #f85149;
+      --bad-bg: #3d0f0f;
+      --mono: "SF Mono", "JetBrains Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      background: var(--bg);
+    }
+
+    body {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 3rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.65;
+      color: var(--text);
+    }
+
+    .page-header {
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    .page-header h1 {
+      font-size: 1.85rem;
+      font-weight: 700;
+      margin: 0 0 0.4rem;
+      letter-spacing: -0.02em;
+    }
+
+    .page-header p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-top: 1.5rem;
+    }
+
+    h2 {
+      font-size: 1.4rem;
+      margin: 0 0 0.75rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border-strong);
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    h3 {
+      margin: 0 0 0.75rem;
+      font-size: 1.1rem;
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    h4 {
+      margin: 0 0 0.2rem;
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .signature {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 0.15rem 0.45rem;
+      display: inline-block;
+      margin-bottom: 0.5rem;
+    }
+
+    p { margin: 0.5rem 0; color: #c9d1d9; }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.6rem 0.85rem;
+      text-align: left;
+      vertical-align: top;
+      color: #c9d1d9;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    tr:hover td { background: rgba(88, 166, 255, 0.04); }
+
+    th {
+      background: var(--surface-raised);
+      font-weight: 600;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: var(--surface-raised);
+      color: var(--text);
+      padding: 0.15rem 0.4rem;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .method {
+      margin-top: 1.25rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .method:first-of-type {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
+    .mermaid {
+      background: transparent;
+      margin: 0.75rem 0 0.25rem;
+    }
+
+    .note {
+      margin-top: 2rem;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 720px) {
+      body { padding: 1.5rem 1rem 2.5rem; }
+      .card { padding: 1rem; }
+      .page-header h1 { font-size: 1.5rem; }
+      h2 { font-size: 1.2rem; }
+      h3 { font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <h1>system-injection-prime 实现同步</h1>
+    <p>system 清单注册提示词段：provider 现求值，正文改动即时生效</p>
+  </header>
+
+  <section class="card">
+    <h2>文件结构</h2>
+    <table>
+      <thead>
+        <tr><th>文件</th><th>职责</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>src/system-injection/index.ts</code></td><td>段注册：读 system 清单，逐项注册 systemPrompt.section，ctx.effect 装配清理</td></tr>
+        <tr><td><code>src/conf.ts</code></td><td>system 段 schema：清单（name / order / file），挂载期</td></tr>
+        <tr><td><code>seed/companion-bot/system/*.md</code></td><td>提示词正文种子，播种到 datahome 下 system 目录</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h3>src/system-injection/index.ts</h3>
+
+    <section class="method">
+      <h4>applySystemInjection</h4>
+      <div class="signature">applySystemInjection(ctx, sections, log): void</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["取 datahome 根路径"]:::default --> B["遍历 system 清单，取下一项"]:::default
+    B --> C{"段 name 为空？"}:::decision
+    C -- 是 --> D["记 warn，跳过该项"]:::default
+    C -- 否 --> E["注册 section：name + order + provider 闭包<br>provider 每次组装提示词时现求值，不缓存"]
+    E --> F["dispose 挂 ctx.effect<br>重挂先拆旧再注册"]
+    D --> G{"清单还有下一项？"}:::decision
+    F --> G
+    G -- 是 --> B
+    G -- 否 --> H["记 info 完成"]:::endOk
+      </pre>
+      <p>注册落在 preset 作用域——只影响本插件的 agent，不污染其他 agent；同作用域同名段冲突在挂载期抛错，尽早暴露。</p>
+    </section>
+
+    <section class="method">
+      <h4>renderSection</h4>
+      <div class="signature">renderSection(spec, dataHome, log): string（私有，provider 现求值）</div>
+      <pre class="mermaid">
+flowchart TD
+    classDef decision fill:#161b22,stroke:#d29922,stroke-width:2px,color:#e6edf3
+    classDef endOk fill:#0f3d1f,stroke:#3fb950,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef endBad fill:#3d0f0f,stroke:#f85149,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+    classDef default fill:#161b22,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:6,ry:6
+
+    A["剥掉 datahome 前缀与前导斜杠<br>解析成绝对路径"]:::default --> B{"解析结果仍在 datahome 之内？"}:::decision
+    B -- 否 --> C["记 error（路径逃逸）<br>返回空串，段缺省"]:::endBad
+    B -- 是 --> D["实时读 md 正文"]:::default
+    D --> E{"读取成功？"}:::decision
+    E -- 是 --> F["用 name 标签包裹正文返回"]:::endOk
+    E -- 否 --> G["记 error，返回空串<br>段缺省，不阻塞组装"]:::endBad
+      </pre>
+      <p>正文改动即时生效（provider 现求值）；清单结构改动重挂生效；种子只补缺失，不覆盖用户改过的正文。</p>
+    </section>
+  </section>
+
+  <div class="note">
+    流程图使用 Mermaid.js 渲染，优先走 CDN；CDN 不可达时会自动回落到同目录的 <code>mermaid.min.js</code>。
+    本页只写逻辑结构，不写错误码字符串、路径常量、日志事件名等运行时细节；细节以 prime 文档正文为准。
+  </div>
+
+  <script>
+    function loadLocalMermaid() {
+      var s = document.createElement('script');
+      s.src = './mermaid.min.js';
+      s.onload = initMermaid;
+      s.onerror = function () { console.error('Mermaid 本地 fallback 也加载失败'); };
+      document.head.appendChild(s);
+    }
+    function initMermaid() {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        themeVariables: {
+          primaryColor: '#161b22',
+          primaryTextColor: '#e6edf3',
+          primaryBorderColor: '#58a6ff',
+          lineColor: '#8b949e',
+          secondaryColor: '#161b22',
+          tertiaryColor: '#161b22',
+          background: '#000000',
+          mainBkg: '#161b22',
+          secondBkg: '#161b22',
+          nodeBorder: '#58a6ff',
+          nodeTextColor: '#e6edf3',
+          edgeLabelBackground: '#0d1117',
+          edgeLabelColor: '#8b949e',
+          arrowheadColor: '#8b949e',
+          fontFamily: 'inherit',
+          fontSize: '14px'
+        },
+        flowchart: {
+          useMaxWidth: true,
+          htmlLabels: true,
+          curve: 'basis',
+          padding: 16,
+          nodeSpacing: 48,
+          rankSpacing: 64
+        }
+      });
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" onload="initMermaid()" onerror="loadLocalMermaid()"></script>
+
+</body>
+</html>

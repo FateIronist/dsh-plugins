@@ -1,0 +1,23 @@
+{
+  "scenario": "nocreds",
+  "bootMs": 1235,
+  "installMode": "pnpm-pack-tarball-hoisted",
+  "results": [
+    {
+      "id": "E36",
+      "name": "appId 为空：插件挂载但收件不启动（无 bot 实例、记 qqbot.construct.failed、不崩）",
+      "result": "PASS",
+      "evidence": "fiber=2 bots=0 constructFailed=true row=2"
+    },
+    {
+      "id": "E37",
+      "name": "appId 为空：qq-bot 行仍 active（plugin.mounted）且进程存活",
+      "result": "PASS",
+      "evidence": "row=2"
+    }
+  ],
+  "agentCreatedCount": 0,
+  "eventCount": 0,
+  "errorCount": 0,
+  "warnCount": 0
+}

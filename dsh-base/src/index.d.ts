@@ -1,0 +1,14 @@
+import type { Context } from '@deepseek-ai/cordis';
+import { Conf } from './conf.ts';
+import { DataHome } from './data-home.ts';
+import { Log } from './log.ts';
+import { baseSchema, type BaseConfig } from './schema.ts';
+export declare const name = "base";
+export declare const inject: readonly [];
+export { baseSchema };
+export type { BaseConfig };
+export { Conf, DataHome, Log };
+export { readLive, writeLive, mockLive, isLiveRef } from './conf/volatile.ts';
+export { moduleLog, type LogMethods } from './log.ts';
+export type { LogConfig, LogOutput, LogLevel, SeedConfig, SeedRule, SeedPolicy } from './schema.ts';
+export declare function apply(ctx: Context, config: BaseConfig): void;

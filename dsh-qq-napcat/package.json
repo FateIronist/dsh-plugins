@@ -1,0 +1,69 @@
+{
+  "name": "@fateironist/dsh-qq-napcat",
+  "description": "QQ NapCat plugin for DSH: ws-engine receive plane + api-engine call egress.",
+  "version": "0.1.3",
+  "type": "module",
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.2.1-rc.3"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "tsdown && tsc -b tsconfig.build.json",
+    "bundle": "tsdown",
+    "watch": "tsdown --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "ws": "^8.22.1"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.5",
+    "@deepseek-ai/schemastery": "^3.18.5",
+    "@fateironist/dsh-base": "^0.1.0",
+    "@fateironist/dsh-event-center": "^0.1.0",
+    "@fateironist/dsh-touchpoint": ">=0.1.1 <0.2.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "link:../../deepseek-harness/vendor/cordis",
+    "@deepseek-ai/schemastery": "link:../../deepseek-harness/vendor/schemastery",
+    "@fateironist/dsh-base": "link:../dsh-base",
+    "@fateironist/dsh-event-center": "link:../dsh-event-center",
+    "@fateironist/dsh-touchpoint": "link:../dsh-touchpoint",
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.18.1",
+    "tsdown": "0.22.2",
+    "typescript": "~5.7.2",
+    "vitest": "^4.1.8"
+  },
+  "files": [
+    "lib/**/*.js",
+    "lib/**/*.js.map",
+    "lib/**/*.d.ts",
+    "lib/**/*.d.ts.map",
+    "cordis.patch.yml",
+    "seed/**",
+    "docs/**",
+    "README.md"
+  ],
+  "license": "Apache-2.0"
+}

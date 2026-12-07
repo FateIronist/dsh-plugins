@@ -1,0 +1,253 @@
+{
+  "bootMs": 1312,
+  "results": [
+    {
+      "id": "A1a",
+      "name": "profile 装载（bundle 层 + 用户层）",
+      "result": "PASS",
+      "evidence": "layers=@deepseek-ai/dsh-base,@deepseek-ai/dsh-web-app,@fateironist/dsh-base,@fateironist/dsh-companion-bot,@fateironist/dsh-event-center,@fateironist/dsh-qq-napcat,@fateironist/dsh-media"
+    },
+    {
+      "id": "A1b",
+      "name": "cordis 树装配并 settle",
+      "result": "PASS",
+      "evidence": "fiberState=2 bootMs=1312"
+    },
+    {
+      "id": "A1c",
+      "name": "关键插件行 active（base/media/event-center/qq-napcat/companion-bot preset）",
+      "result": "PASS",
+      "evidence": "missing=- inactive=- totalEntries=211"
+    },
+    {
+      "id": "A2",
+      "name": "ws-engine 连上 fake NapCat（ws 握手）",
+      "result": "PASS",
+      "evidence": "ws client count>0 on :3000"
+    },
+    {
+      "id": "A3",
+      "name": "私聊消息全链路（wake→建 agent→succeeded→agent 投递→LLM 会话）",
+      "result": "PASS",
+      "evidence": "events=companion-bot.act.wake>companion-bot.act.wake-succeeded>companion-bot.agent agentCreated=1 llmCalls=2"
+    },
+    {
+      "id": "A10",
+      "name": "system-injection 注入到 agent 会话系统提示词",
+      "result": "PASS",
+      "evidence": "firstSystemIncludesAgentbase in 2 llm calls"
+    },
+    {
+      "id": "A4",
+      "name": "群消息全链路（群号白名单内投递）",
+      "result": "PASS",
+      "evidence": "agent events after group emit=companion-bot.act.wake>companion-bot.act.wake-succeeded>companion-bot.agent"
+    },
+    {
+      "id": "A5",
+      "name": "非白名单私聊被拒绝（不触发 wake）",
+      "result": "PASS",
+      "evidence": "whitelistRejected=true wakeDelta=0"
+    },
+    {
+      "id": "A6",
+      "name": "self_id 自消息屏蔽（不进投递链）",
+      "result": "PASS",
+      "evidence": "selfMessageIgnored=true selfDelivered=false"
+    },
+    {
+      "id": "A7",
+      "name": "媒体本地化（url 段 → handle done + 文件落盘）",
+      "result": "PASS",
+      "evidence": "handle={\"status\":\"done\",\"originalUrl\":\"http://127.0.0.1:3000/PDT-media/pic.png\",\"localPath\":\"/tmp/dsh-e2e-pdt/data/fateironist-dsh/dsh-qq-napcat/ws-engine/localize/2026-11-21/http%3A%2F%2F127.0.0.1%3A3000%2F fileExists=true mediaGets=2"
+    },
+    {
+      "id": "A8",
+      "name": "媒体本地化（file_id → get_file 换 url → 本地化）",
+      "result": "PASS",
+      "evidence": "getFileCalls=1 handles=1"
+    },
+    {
+      "id": "A9",
+      "name": "api-engine 出站（agent 调 napcat_call → POST /send_private_msg）",
+      "result": "PASS",
+      "evidence": "send_private_msgs=1"
+    },
+    {
+      "id": "A13",
+      "name": "media 插件工具注册并对 agent 可见（media_analyze 在工具清单）",
+      "result": "PASS",
+      "evidence": "llm calls exposing media_analyze=4"
+    },
+    {
+      "id": "A12",
+      "name": "buffer-queue 攒批（两条消息合并一次 followup）",
+      "result": "PASS",
+      "evidence": "single llm request carrying both PDT-b1/PDT-b2"
+    },
+    {
+      "id": "A14",
+      "name": "会话持久化（session 落盘且归属 companion-bot preset）",
+      "result": "PASS",
+      "evidence": "session files=companion-bot-bcb1feaf-215b-4e47-903d-3b586dad37ba/session.v4.jsonl.zstd"
+    },
+    {
+      "id": "A15",
+      "name": "console 零 error",
+      "result": "PASS",
+      "evidence": "errors=0"
+    }
+  ],
+  "agentCreated": [
+    {
+      "at": 1795230424937,
+      "sessionId": "companion-bot-bcb1feaf-215b-4e47-903d-3b586dad37ba"
+    }
+  ],
+  "events": [
+    {
+      "at": 1795230424923,
+      "name": "companion-bot.act.wake",
+      "source": "qq-napcat",
+      "id": "a94afc22-0737-45bc-a19b-05290c109b1c"
+    },
+    {
+      "at": 1795230424936,
+      "name": "companion-bot.act.wake-succeeded",
+      "source": "companion-bot-agent:companion-bot-bcb1feaf-215b-4e47-903d-3b586dad37ba",
+      "id": "b689900e-515d-4f14-b2ef-a505d2b3bf37"
+    },
+    {
+      "at": 1795230424937,
+      "name": "companion-bot.agent",
+      "source": "qq-napcat",
+      "id": "c9fe57bd-e4f6-446b-92bc-da841387cfda"
+    },
+    {
+      "at": 1795230428437,
+      "name": "companion-bot.act.wake",
+      "source": "qq-napcat",
+      "id": "2b91c64a-3be2-412f-bffb-fff173e8d29d"
+    },
+    {
+      "at": 1795230428442,
+      "name": "companion-bot.act.wake-succeeded",
+      "source": "companion-bot-agent:companion-bot-bcb1feaf-215b-4e47-903d-3b586dad37ba",
+      "id": "d93e3453-5fb9-4927-a24b-3390cdb7d792"
+    },
+    {
+      "at": 1795230428442,
+      "name": "companion-bot.agent",
+      "source": "qq-napcat",
+      "id": "f48da2a2-164f-4747-8dc8-9b4ab1013f8f"
+    },
+    {
+      "at": 1795230434972,
+      "name": "companion-bot.act.wake",
+      "source": "qq-napcat",
+      "id": "ed9dcec4-35f8-432d-86e3-ad26d9d1ce31"
+    },
+    {
+      "at": 1795230434975,
+      "name": "companion-bot.act.wake-succeeded",
+      "source": "companion-bot-agent:companion-bot-bcb1feaf-215b-4e47-903d-3b586dad37ba",
+      "id": "86566429-bc68-452b-9923-96e08f39e814"
+    },
+    {
+      "at": 1795230434975,
+      "name": "companion-bot.agent",
+      "source": "qq-napcat",
+      "id": "e1d106f0-a9ac-4d22-b67a-86f020c0f1ed"
+    },
+    {
+      "at": 1795230435490,
+      "name": "companion-bot.act.wake",
+      "source": "qq-napcat",
+      "id": "b4341f71-c40c-4b24-9885-0b90a39919a3"
+    },
+    {
+      "at": 1795230435494,
+      "name": "companion-bot.act.wake-succeeded",
+      "source": "companion-bot-agent:companion-bot-bcb1feaf-215b-4e47-903d-3b586dad37ba",
+      "id": "4d82ec9c-0c57-4fc6-b8bb-3aebbff610d2"
+    },
+    {
+      "at": 1795230435494,
+      "name": "companion-bot.agent",
+      "source": "qq-napcat",
+      "id": "c12e6c12-f83e-4521-b32d-bec04c32ffdf"
+    },
+    {
+      "at": 1795230437490,
+      "name": "companion-bot.act.wake",
+      "source": "qq-napcat",
+      "id": "61c140b0-4baf-4c5b-af03-f860a46eb19f"
+    },
+    {
+      "at": 1795230437491,
+      "name": "companion-bot.act.wake-succeeded",
+      "source": "companion-bot-agent:companion-bot-bcb1feaf-215b-4e47-903d-3b586dad37ba",
+      "id": "fe96385a-12f6-4920-a4d1-241489b31842"
+    },
+    {
+      "at": 1795230437491,
+      "name": "companion-bot.agent",
+      "source": "qq-napcat",
+      "id": "a5198209-d084-495a-b668-d9606551979e"
+    },
+    {
+      "at": 1795230440501,
+      "name": "companion-bot.act.wake",
+      "source": "qq-napcat",
+      "id": "bb502f62-c358-472b-b6d1-d7b9d1f4381a"
+    },
+    {
+      "at": 1795230440504,
+      "name": "companion-bot.act.wake-succeeded",
+      "source": "companion-bot-agent:companion-bot-bcb1feaf-215b-4e47-903d-3b586dad37ba",
+      "id": "fc2f308b-fa65-40db-8ba6-69794689f465"
+    },
+    {
+      "at": 1795230440504,
+      "name": "companion-bot.agent",
+      "source": "qq-napcat",
+      "id": "9be4253f-d899-42c6-b35e-6438e6711a0c"
+    },
+    {
+      "at": 1795230441009,
+      "name": "companion-bot.act.wake",
+      "source": "qq-napcat",
+      "id": "98306705-5b90-46b2-b79d-d11403c9de30"
+    },
+    {
+      "at": 1795230441014,
+      "name": "companion-bot.act.wake-succeeded",
+      "source": "companion-bot-agent:companion-bot-bcb1feaf-215b-4e47-903d-3b586dad37ba",
+      "id": "992f2c07-c1d9-4361-a089-fa9f65644a89"
+    },
+    {
+      "at": 1795230441015,
+      "name": "companion-bot.agent",
+      "source": "qq-napcat",
+      "id": "a0d08337-b392-4505-bd8c-a8d174757d5c"
+    },
+    {
+      "at": 1795230441165,
+      "name": "companion-bot.act.wake",
+      "source": "qq-napcat",
+      "id": "d5b83021-2998-4d46-8284-da1d6fd48f9c"
+    },
+    {
+      "at": 1795230441170,
+      "name": "companion-bot.act.wake-succeeded",
+      "source": "companion-bot-agent:companion-bot-bcb1feaf-215b-4e47-903d-3b586dad37ba",
+      "id": "fb13c01c-51b0-497e-be96-b70e7e4c6fce"
+    },
+    {
+      "at": 1795230441171,
+      "name": "companion-bot.agent",
+      "source": "qq-napcat",
+      "id": "10f08785-db3d-4274-a4b6-f8ef8c35a56e"
+    }
+  ]
+}

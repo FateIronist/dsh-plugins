@@ -1,0 +1,5 @@
+# dsh-media bundle patch: media services (scope TBD, see ../手稿.md).
+# config 由本包 seed/conf/conf.yml 贡献，启动时合并覆盖 $datahome/conf/conf.yml。
+- insert:
+    - id: media
+      name: '@fateironist/dsh-media'

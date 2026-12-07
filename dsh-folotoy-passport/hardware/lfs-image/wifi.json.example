@@ -1,0 +1,14 @@
+{
+  "networks": [
+    {
+      "ssid": "example-ssid-1",
+      "pass": "example-pass-1",
+      "priority": 100
+    },
+    {
+      "ssid": "example-ssid-2",
+      "pass": "example-pass-2",
+      "priority": 0
+    }
+  ]
+}

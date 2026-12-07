@@ -1,0 +1,3 @@
+{"at":1795235961922,"type":"error","name":"companion-bot","text":"{\"event\":\"agent.subscribe.failed\",\"source\":{\"file\":\"src/index.ts\",\"method\":\"onAgentCreated\"},\"sessionId\":\"companion-bot-d42080db-1a19-45d8-83a6-2a24e5637a9a\"} {}"}
+{"at":1795235961968,"type":"warn","name":"agent-registry","text":"agent \"companion-bot-d42080db-1a19-45d8-83a6-2a24e5637a9a\": agent/disposed listener threw: TypeError: Cannot read properties of undefined (reading 'catch')"}
+{"at":1795235961974,"type":"error","name":"companion-bot","text":"{\"event\":\"wake.failed\",\"source\":{\"file\":\"src/index.ts\",\"method\":\"onWake\"}} {}"}

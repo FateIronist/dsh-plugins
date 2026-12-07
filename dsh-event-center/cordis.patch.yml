@@ -1,0 +1,5 @@
+# dsh-event-center bundle patch
+- insert:
+    - id: event-center
+      name: '@fateironist/dsh-event-center'
+      config: {}

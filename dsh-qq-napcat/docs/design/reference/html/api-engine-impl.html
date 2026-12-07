@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>api-engine 实现流程图</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  body { font-family: -apple-system, "PingFang SC", sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; border-bottom: 2px solid #ddd; padding-bottom: .5rem; }
+  h3 { margin-top: 2.5rem; font-size: 1.1rem; color: #444; }
+  p.note { color: #777; font-size: .9rem; }
+  .mermaid { background: #fafafa; border: 1px solid #eee; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+</style>
+</head>
+<body>
+<h1>api-engine 实现流程图（细节以 api-engine.md 实现同步节为准）</h1>
+<p class="note">只画逻辑结构：分支为判断菱形 + 是/否出边，循环为回到起点的回边。不写错误码字符串与路径常量。</p>
+
+<h3>capability.ts — 发现与动作路由</h3>
+<div class="mermaid">
+flowchart TD
+  A[收到 capacity.list] --> B{路径层级}
+  B -- 顶层 --> C[返回六域目录 directory]
+  B -- 域层 --> D[返回该域每个 action 的 capability 项]
+  B -- 其他 --> E[空 items + error]
+  F[收到 capacity.act 事件] --> G{后缀是合法 action?}
+  G -- 否 --> H[reply unknown action]
+  G -- 是 --> I[payload 作为参数交给 api 引擎]
+  I --> J[reply CallResult]
+</div>
+
+<h3>engine.ts — call() 入口</h3>
+<div class="mermaid">
+flowchart TD
+  A[调用 call action params] --> B[读配置拼全址 httpUrl + token]
+  B --> C[组装成员: 调用 / delay 空 / isTyping 空 / timeoutTime 空 / resolve]
+  C --> D[走 filter-chain 的 beforeQueue 链]
+  D --> E{被拦截?}
+  E -- 是 --> F[直接返回拦截结果 不产生 timeoutTime 不耗预算]
+  E -- 否 --> G[timeout filter 已写入 timeoutTime = 此刻 + budgetMs]
+  G --> H{入队前检查: 已到 timeoutTime?}
+  H -- 是 --> I[不入队 返回超时结果]
+  H -- 否 --> J[push 入队 队尾满员则阻塞等待容量]
+  J --> K[等待消费循环回传结果]
+  K --> L[返回 CallResult]
+</div>
+
+<h3>queue.ts — DelayBlockingQueue 阻塞与打断</h3>
+<div class="mermaid">
+flowchart TD
+  A[push 成员 capacity signal] --> B{队内数 >= capacity?}
+  B -- 是 --> C[park: 挂进 writers 列表 监听 abort]
+  C --> D{被唤醒的方式}
+  D -- 容量腾出 --> B
+  D -- abort 闹钟到点 --> E[settled 置位 按 index 摘出 writers reject]
+  E --> F[call 侧判别: signal 已 aborted?]
+  F -- 是 --> G[返回超时结果 phase=queue]
+  F -- 否 --> H[真异常 向上抛]
+  B -- 否 --> I{有挂起的消费者?}
+  I -- 有 --> J[直接交接给消费者]
+  I -- 无 --> K[压入 items 数组]
+</div>
+<p class="note">已知缺陷（设计拍板接受）：队尾 park 等待期间只有「容量腾出」和「abort 闹钟」两种唤醒源；abort 闹钟由 park 按 deadline 现造 AbortSignal.timeout 提供。</p>
+
+<h3>engine.ts — 消费循环</h3>
+<div class="mermaid">
+flowchart TD
+  A[pop 出队一条成员] --> B[走 filter-chain 的 before 链]
+  B --> C{timeoutTime 已到?}
+  C -- 是 --> D[resolve 超时结果 回循环起点]
+  C -- 否 --> E[进入 1s 切片循环]
+  E --> F{本轮先查: timeoutTime 已到?}
+  F -- 是 --> D
+  F -- 否 --> G{isTyping 为 true?}
+  G -- 是 --> H[发送 set_input_status 事件]
+  H --> I[sleep 1s]
+  G -- 否 --> I
+  I --> J{延迟已全部睡完?}
+  J -- 否 --> F
+  J -- 是 --> K[transport 正式请求 传入剩余超时]
+  K --> L[走 filter-chain 的 after 链 逆序收尾]
+  L --> M[resolve 结果 回循环起点]
+</div>
+
+<h3>transport.ts — 请求客户端</h3>
+<div class="mermaid">
+flowchart TD
+  A[收到成员与剩余超时 remaining] --> B{remaining 是否已耗尽}
+  B -- 是 --> C[不发请求 返回超时结果]
+  B -- 否 --> D[拼装打断信号: min remaining 与 transportMs 取小]
+  D --> E[HTTP POST 全址 Bearer 监听打断信号]
+  E --> F{响应到达还是被信号打断}
+  F -- 打断 --> G[返回超时结果]
+  F -- 到达 --> H{业务码成功?}
+  H -- 是 --> I[返回数据]
+  H -- 否 --> J[返回 NapCat 拒绝结果 带 wording]
+  E -- 信号未动却异常 --> K[返回 http-error 结果]
+</div>
+
+<h3>filter-chain.ts — 优先级编排</h3>
+<div class="mermaid">
+flowchart TD
+  A[注册 filter 带 priority 默认 100] --> B[稳定排序 priority 大者靠后 同级保持注册序]
+  B --> C{执行哪个钩子}
+  C -- beforeQueue --> D[顺序执行 任一可拦截 拦截即短路返回]
+  C -- before --> E[顺序执行]
+  C -- after --> F[逆序执行]
+</div>
+
+<h3>filters/risk.ts — beforeQueue 延迟计算</h3>
+<div class="mermaid">
+flowchart TD
+  A[读 action 与参数] --> B{是否文本类 私聊/群聊/空间/空间回复}
+  B -- 是 --> C[delay = baseMs + perCharMs 乘 字数 + 随机 0 到 jitterMs]
+  B -- 否 --> D[delay = baseMs + 随机 0 到 jitterMs]
+  C --> E{delay 超出上限?}
+  D --> E
+  E -- 是 --> F[delay 取配置上限值]
+  E -- 否 --> G[保持计算值]
+  F --> H{是否私聊}
+  G --> H
+  H -- 是 --> I[isTyping = true]
+  H -- 否 --> J[isTyping = false]
+  I --> K[delay 与 isTyping 写入成员]
+  J --> K
+</div>
+
+</body>
+</html>
