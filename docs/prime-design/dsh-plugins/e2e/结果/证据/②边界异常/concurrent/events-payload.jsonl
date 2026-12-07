@@ -1,5 +1,0 @@
-{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
-{"name":"companion-bot.act.wake","source":"qq-napcat","payload":{}}
-{"name":"companion-bot.act.wake-succeeded","source":"companion-bot-agent:companion-bot-51da117e-b25b-41db-a6ed-5dd56ffe4638","payload":{}}
-{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235961,"self_id":999999,"post_type":"message","message_id":326955583,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"text","data":{"text":"PDT-E17A 第一条"}}],"raw_message":"PDT-E17A 第一条"}}
-{"name":"companion-bot.agent","source":"qq-napcat","payload":{"time":1795235961,"self_id":999999,"post_type":"message","message_id":655748914,"font":0,"message_type":"private","sub_type":"friend","user_id":10086,"sender":{"user_id":10086,"nickname":"PDT-user"},"message":[{"type":"text","data":{"text":"PDT-E17B 第二条"}}],"raw_message":"PDT-E17B 第二条"}}

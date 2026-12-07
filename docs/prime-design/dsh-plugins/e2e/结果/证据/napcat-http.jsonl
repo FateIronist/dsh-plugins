@@ -1,9 +1,0 @@
-{"at":1795230434973,"kind":"media-get","method":"HEAD"}
-{"at":1795230434974,"kind":"media-get","method":"GET"}
-{"at":1795230435487,"kind":"api","action":"get_file","body":{"file_id":"PDT-file-1"}}
-{"at":1795230435493,"kind":"media-get","method":"HEAD"}
-{"at":1795230435497,"kind":"media-get","method":"GET"}
-{"at":1795230438024,"kind":"api","action":"set_input_status","body":{"event_type":1,"user_id":"10086"}}
-{"at":1795230439027,"kind":"api","action":"set_input_status","body":{"event_type":1,"user_id":"10086"}}
-{"at":1795230440030,"kind":"api","action":"set_input_status","body":{"event_type":1,"user_id":"10086"}}
-{"at":1795230440265,"kind":"api","action":"send_private_msg","body":{"user_id":"10086","message":[{"type":"text","text":"PDT 回复"}]}}
